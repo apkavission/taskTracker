@@ -1,36 +1,40 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Apka Vission — task tracker
 
-## Getting Started
+Where the work happens. A board the team moves cards on, and the window a client
+watches their project through.
 
-First, run the development server:
-
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+```
+/            the projects this person has
+/p/[slug]    the board — drag and drop, or a keyboard, or a thumb
+/task/[id]   one task, and the conversation on it
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Three kinds of person
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+An **admin** can do everything, including putting people on projects and
+assigning somebody else's work. An **employee** does the work on the projects
+they are on. A **client** watches, comments, and asks — they never move a card,
+because a request is looked at before it becomes work, and that is what keeps a
+fixed price fixed.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+The full table, and where each boundary is enforced, is in
+[docs/PROGRESS.md](docs/PROGRESS.md).
 
-## Learn More
+## A separate project, sharing one database
 
-To learn more about Next.js, take a look at the following resources:
+This imports nothing from the company website or the internal panel, and deploys
+on its own. It reads the same `portal` schema the panel writes, because this is
+where that same work gets done — two copies of the tasks would be two task lists
+that disagree, and the client's percentage would come from the wrong one.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Separate code, shared data. The rule that follows is that migrations on this
+schema are additive.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Checks
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```
+npm run typecheck
+npm run lint
+npm test
+npm run build
+```
