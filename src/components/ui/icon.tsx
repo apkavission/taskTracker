@@ -2,8 +2,10 @@ import {
   BarChart3,
   CalendarDays,
   Clock,
+  FileText,
   Inbox,
   Kanban,
+  MessageCircle,
   Plane,
   Users,
   type LucideIcon,
@@ -27,6 +29,17 @@ const ICONS: Record<string, LucideIcon> = {
   calendar: CalendarDays,
   users: Users,
   chart: BarChart3,
+  /*
+    Both of these were missing while their menu items existed, and the fallback
+    hid it: chat drew the Kanban icon, the same one as Projects, so two
+    different screens looked like the same screen in the sidebar.
+
+    The fallback is still right — a wrong picture beats a crashed panel — but it
+    means a missing name is silent. Anything added to `nav.ts` needs adding
+    here in the same change.
+  */
+  "message-circle": MessageCircle,
+  "file-text": FileText,
 };
 
 export function Icon({ name, className }: { name: string; className?: string }) {

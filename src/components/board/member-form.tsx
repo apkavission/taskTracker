@@ -8,6 +8,7 @@ import { addProjectMember } from "@/lib/actions/requests";
 import { idleState } from "@/lib/actions/state";
 import { cn } from "@/lib/utils";
 import type { StaffRow } from "@/types/database";
+import { useBusyWhile } from "@/components/forms/use-busy-while";
 
 /**
  * Put somebody on a project.
@@ -25,6 +26,7 @@ export function MemberForm({
   staff: StaffRow[];
 }) {
   const [state, action, pending] = useActionState(addProjectMember, idleState);
+  useBusyWhile(pending, "Adding project member");
 
   return (
     <form action={action} className="mt-4 space-y-4">

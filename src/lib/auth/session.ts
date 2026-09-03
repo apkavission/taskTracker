@@ -76,7 +76,29 @@ export async function getTrackerSession(): Promise<TrackerSession | null> {
   ]);
 
   const staff = staffResult.data?.is_active ? staffResult.data : null;
-  const clientUser = clientResult.data?.is_active ? clientResult.data : null;
+
+  /*
+    One person, not two.
+
+    An account can have a row on both lists — there is one in this database —
+    and treating it as staff *and* a client made every rule shaped "you are the
+    staff member, or you are the client" match twice. In chat it was fatal: the
+    message carried both author ids, the one-author check refused it, and that
+    person could not send a message at all.
+
+    Staff wins, matching `portal.me()` in the database, and for the same reason:
+    it is the stronger identity. Resolving them as a client instead would let
+    their own colleagues' internal notes reach them through the client half.
+
+    The data is still wrong and this does not pretend otherwise —
+    `npm run check:privileges` in the company admin reports the account. This
+    makes the application behave correctly while that is decided.
+  */
+  const clientUser = staff
+    ? null
+    : clientResult.data?.is_active
+      ? clientResult.data
+      : null;
 
   if (!staff && !clientUser) return null;
 
@@ -155,6 +177,37 @@ export async function requireMenu(
   key: MenuKey,
 ): Promise<TrackerSession & { staff: StaffRow }> {
   const session = await requireStaff();
+
+  const allowed = canReach(
+    {
+      isAdmin: session.kind === "admin",
+      tracker_menu_extra: session.staff.tracker_menu_extra,
+      tracker_menu_denied: session.staff.tracker_menu_denied,
+    },
+    key,
+  );
+
+  if (!allowed) notFound();
+  return session;
+}
+
+/**
+ * A screen both a client and a member of staff reach.
+ *
+ * Documents is the first of these, and it needed a guard of its own. A client
+ * has no menu at all — they get a fixed, small view — so `requireMenu` would
+ * turn them away from a screen that exists largely for them. And
+ * `requireSession` on its own would ignore an admin having taken that screen
+ * away from a member of staff.
+ *
+ * So: a client is in, and staff still have to hold the grant. Row-level
+ * security decides the rows underneath either way; this only decides who gets a
+ * page rather than a 404.
+ */
+export async function requireMenuOrClient(key: MenuKey): Promise<TrackerSession> {
+  const session = await requireSession();
+
+  if (!session.staff) return session;
 
   const allowed = canReach(
     {

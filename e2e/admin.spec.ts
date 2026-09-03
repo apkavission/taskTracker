@@ -58,6 +58,17 @@ test("every column is a drop target, including the empty ones", async ({ page })
 
   // An empty column with nothing to aim at cannot be dropped into, and "move
   // this to Done when Done is empty" is the first drop anybody makes.
+  //
+  /*
+    Polled, because `expect(await columns.count())` is asked once and answered
+    once. The board arrives after its data does, and on a cold dev server the
+    first request for this route is a compile — so the single question landed
+    while `main` still held nothing but "Loading", and the count was 0. Every
+    other assertion in this file waits, because `toBeVisible` retries by
+    itself; this one did not, and failed on a page that was correct a moment
+    later. `expect.poll` retries and keeps the "at least five" the comment
+    above is about, which `toHaveCount` would have to give up.
+  */
   const columns = page.locator("main section ul");
-  expect(await columns.count()).toBeGreaterThanOrEqual(5);
+  await expect.poll(() => columns.count()).toBeGreaterThanOrEqual(5);
 });

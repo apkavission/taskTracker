@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { farewell, greeting } from "@/lib/time-of-day";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireMenu } from "@/lib/auth/session";
@@ -195,7 +196,9 @@ export async function clockIn(
 
   return {
     status: "success",
-    message: placement.message ? `Clocked in. ${placement.message}` : "Clocked in.",
+    message: placement.message
+      ? `${greeting()}. Clocked in. ${placement.message}`
+      : `${greeting()}. Clocked in.`,
   };
 }
 
@@ -261,7 +264,7 @@ export async function clockOut(
     status: "success",
     message: placement.message
       ? `Clocked out. ${placement.message}`
-      : "Clocked out. Have a good evening.",
+      : `Clocked out. ${farewell()}`,
   };
 }
 
@@ -372,7 +375,164 @@ export async function removeWorkLog(
     };
   }
 
+  /*
+    Deleting the last line takes the day's finish back with it.
+
+    The owner's rule, and it closes a real hole: somebody clocked out, then
+    removed every line of what they did, and the day stayed finished with
+    nothing accounting for the hours. Finishing requires a write-up, so a day
+    with no write-up cannot be a finished day — the two have to move together
+    or the rule is only enforced on the way in.
+
+    They are told, and they have to clock out again once they have written
+    something down.
+  */
+  const { count: linesLeft } = await supabase
+    .from("work_logs")
+    .select("id", { count: "exact", head: true })
+    .eq("staff_id", session.staff.id)
+    .eq("on_date", today());
+
+  if ((linesLeft ?? 0) === 0) {
+    const { data: reopened } = await supabase
+      .from("attendance")
+      .update({ clock_out: null })
+      .eq("staff_id", session.staff.id)
+      .eq("on_date", today())
+      .not("clock_out", "is", null)
+      .select("id");
+
+    if (reopened && reopened.length > 0) {
+      /*
+        Told twice, on purpose: on the screen they are looking at, and in the
+        bell — because the screen they are looking at is the one they are
+        about to close.
+      */
+      await supabase.from("notifications").insert({
+        staff_id: session.staff.id,
+        kind: "day.reopened",
+        title: "Your day was reopened",
+        body:
+          "You removed the last line of what you did today, so the finish was " +
+          "taken back. Write up the day and clock out again.",
+        link: "/day",
+      });
+
+      revalidatePath("/", "layout");
+
+      return {
+        status: "success",
+        message:
+          "Removed — and that was the last line, so your day is open again. " +
+          "Write up what you did and clock out.",
+      };
+    }
+  }
+
   revalidatePath("/day");
 
   return { status: "success", message: "Removed." };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Breaks                                                                      */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Start a break.
+ *
+ * ---------------------------------------------------------------------------
+ * **No location check, unlike clocking in.** Clocking in answers "were you at
+ * work"; a break answers "were you working", and those are different
+ * questions. Asking somebody to prove where they are before they can stop for
+ * lunch would be surveillance rather than timekeeping, and it would fail for
+ * the person who steps outside to take it.
+ *
+ * A second break while one is open is refused by a partial unique index rather
+ * than by this check — the check is here so a double-tap gets a sentence
+ * instead of a constraint violation nobody can read.
+ */
+export async function startBreak(
+  _previous: ActionState,
+  _formData: FormData,
+): Promise<ActionState> {
+  const session = await requireMenu("day");
+  const supabase = await createClient();
+
+  const { data: attendance } = await supabase
+    .from("attendance")
+    .select("id, clock_out")
+    .eq("staff_id", session.staff.id)
+    .eq("on_date", today())
+    .maybeSingle();
+
+  if (!attendance) {
+    return { status: "error", message: "Clock in first — a break is time off the clock." };
+  }
+
+  if (attendance.clock_out) {
+    return { status: "error", message: "The day is finished. There is nothing to break from." };
+  }
+
+  const { error } = await supabase
+    .from("attendance_breaks")
+    .insert({ attendance_id: attendance.id });
+
+  if (error) {
+    // The partial unique index is what refuses a second open break.
+    if (error.code === "23505") {
+      return { status: "error", message: "You are already on a break." };
+    }
+
+    console.error("[day] start break failed:", error.message);
+    return { status: "error", message: "Could not start the break. Nothing was changed." };
+  }
+
+  revalidatePath("/day");
+  return { status: "success", message: "On a break. The clock keeps running; this comes off it." };
+}
+
+/**
+ * End the break that is open.
+ *
+ * Matched on `ended_at is null` rather than on an id from the form, so a stale
+ * page cannot close a break that was already closed — and there can only ever
+ * be one open, which the index guarantees.
+ */
+export async function endBreak(
+  _previous: ActionState,
+  _formData: FormData,
+): Promise<ActionState> {
+  const session = await requireMenu("day");
+  const supabase = await createClient();
+
+  const { data: attendance } = await supabase
+    .from("attendance")
+    .select("id")
+    .eq("staff_id", session.staff.id)
+    .eq("on_date", today())
+    .maybeSingle();
+
+  if (!attendance) {
+    return { status: "error", message: "There is no day to end a break on." };
+  }
+
+  const { data, error } = await supabase
+    .from("attendance_breaks")
+    .update({ ended_at: new Date().toISOString() })
+    .eq("attendance_id", attendance.id)
+    .is("ended_at", null)
+    .select("id");
+
+  if (error) {
+    console.error("[day] end break failed:", error.message);
+    return { status: "error", message: "Could not end the break. Nothing was changed." };
+  }
+
+  if ((data ?? []).length === 0) {
+    return { status: "error", message: "You are not on a break." };
+  }
+
+  revalidatePath("/day");
+  return { status: "success", message: "Back on." };
 }

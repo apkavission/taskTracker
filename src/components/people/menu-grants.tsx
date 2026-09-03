@@ -7,6 +7,7 @@ import { GRANTABLE_ITEMS, defaultMenuFor } from "@/lib/auth/menu";
 import { saveMenuGrants } from "@/lib/actions/people";
 import { idleState } from "@/lib/actions/state";
 import { cn } from "@/lib/utils";
+import { useBusyWhile } from "@/components/forms/use-busy-while";
 
 /**
  * Which screens one person reaches.
@@ -34,6 +35,7 @@ export function MenuGrants({
   reaches: string[];
 }) {
   const [state, action, pending] = useActionState(saveMenuGrants, idleState);
+  useBusyWhile(pending, "Saving menu grants");
   const byDefault = new Set(defaultMenuFor(isAdmin));
 
   return (

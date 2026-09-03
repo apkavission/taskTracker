@@ -7,6 +7,7 @@ import { FIELD } from "@/components/ui/field";
 import { assignTask } from "@/lib/actions/board";
 import { idleState } from "@/lib/actions/state";
 import { cn } from "@/lib/utils";
+import { useBusyWhile } from "@/components/forms/use-busy-while";
 
 /**
  * Who is doing this. An admin's control, and nobody else's.
@@ -33,6 +34,7 @@ export function AssignForm({
   assigneeId: string | null;
 }) {
   const [state, action, pending] = useActionState(assignTask, idleState);
+  useBusyWhile(pending, "Working");
 
   return (
     <form action={action} className="flex flex-wrap items-end gap-2">

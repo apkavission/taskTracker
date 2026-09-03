@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { CalendarOff, Info } from "lucide-react";
+import { Celebrations } from "@/components/calendar/celebrations";
 import { HolidayForm } from "@/components/calendar/holiday-form";
 import { RemoveHoliday } from "@/components/calendar/remove-holiday";
 import { OwnerTag, RoleNote } from "@/components/role-note";
 import { requireMenu } from "@/lib/auth/session";
+import { getCelebrations } from "@/lib/queries/celebrations";
 import { currentYear, getApprovedLeaveIn, getHolidays } from "@/lib/queries/leave";
 import { cn, formatDate } from "@/lib/utils";
 
@@ -26,9 +28,10 @@ export default async function CalendarPage() {
   const isAdmin = session.kind === "admin";
   const year = currentYear();
 
-  const [holidays, away] = await Promise.all([
+  const [holidays, away, celebrations] = await Promise.all([
     getHolidays(year),
     getApprovedLeaveIn(`${year}-01-01`, `${year}-12-31`),
+    getCelebrations(),
   ]);
 
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(
@@ -63,6 +66,19 @@ export default async function CalendarPage() {
       </RoleNote>
 
       {/* ---------------------------------------------------------------- */}
+      {/* ---------------------------------------------------------------- */}
+      {/*
+        Above the holidays, deliberately.
+
+        A holiday is still there next week; a birthday is only useful on the
+        day it falls. Putting it under a list of dated rows means the one
+        thing that expires is the one thing people scroll past.
+      */}
+      <section className="mt-8">
+        <h2 className="text-base font-semibold">Coming up</h2>
+        <Celebrations celebrations={celebrations} me={session.staff?.id ?? null} />
+      </section>
+
       <section className="mt-8">
         <h2 className="text-base font-semibold">Holidays still to come in {year}</h2>
 

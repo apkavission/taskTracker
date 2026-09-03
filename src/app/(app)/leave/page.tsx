@@ -4,10 +4,12 @@ import { CancelLeave } from "@/components/leave/cancel-leave";
 import { DecideLeave } from "@/components/leave/decide-leave";
 import { LeaveForm } from "@/components/leave/leave-form";
 import { OwnerTag, RoleNote } from "@/components/role-note";
+import { Pagination } from "@/components/ui/pagination";
 import { activeTab, Tabs, type TabDefinition } from "@/components/ui/tabs";
 import { requireMenu } from "@/lib/auth/session";
 import { asDays, dayPartLabel, LEAVE_STATUS } from "@/lib/leave";
 import { getDecidedLeave, getMyLeave, getPendingLeave } from "@/lib/queries/leave";
+import { PAGE_SIZE, requestedPage, resolve, type Query } from "@/lib/pagination";
 import { cn, formatDate } from "@/lib/utils";
 import type { LeaveRequestView } from "@/lib/queries/leave";
 
@@ -31,11 +33,13 @@ export const metadata: Metadata = { title: "Leave" };
 export default async function LeavePage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string }>;
+  searchParams: Promise<Query>;
 }) {
   const session = await requireMenu("leave");
   const isAdmin = session.kind === "admin";
-  const { tab: wanted } = await searchParams;
+
+  const query = await searchParams;
+  const wanted = typeof query.tab === "string" ? query.tab : undefined;
 
   const mine = await getMyLeave(session.staff.id);
 
@@ -72,7 +76,9 @@ export default async function LeavePage({
       <Tabs tabs={tabs} active={tab.key} basePath="/leave" className="mt-8" />
 
       <div className="mt-8">
-        {tab.key === "taken" && <TakenTab requests={mine.requests} year={mine.year} />}
+        {tab.key === "taken" && (
+          <TakenTab requests={mine.requests} year={mine.year} query={query} />
+        )}
 
         {tab.key === "balance" && <BalanceTab mine={mine} />}
 
@@ -102,9 +108,32 @@ export default async function LeavePage({
 }
 
 /** Every request this year, answered or not. The record of what happened. */
-function TakenTab({ requests, year }: { requests: LeaveRequestView[]; year: number }) {
+function TakenTab({
+  requests,
+  year,
+  query,
+}: {
+  requests: LeaveRequestView[];
+  year: number;
+  /** Everything in the address, so paging keeps the tab it is inside. */
+  query: Query;
+}) {
+  /*
+    Counted from the whole year, listed ten at a time.
+
+    The summary above the list — "eleven days taken across four requests" — is
+    the answer somebody came for, and it would be a lie if it counted only the
+    page on screen.
+  */
   const approved = requests.filter((request) => request.status === "approved");
   const daysOff = approved.reduce((sum, request) => sum + request.days, 0);
+
+  const request = requestedPage(query, PAGE_SIZE);
+  const paged = resolve(
+    requests.slice(request.from, request.to + 1),
+    requests.length,
+    request,
+  );
 
   return (
     <section>
@@ -126,7 +155,7 @@ function TakenTab({ requests, year }: { requests: LeaveRequestView[]; year: numb
         </p>
       ) : (
         <ul className="mt-4 divide-y divide-border rounded-2xl border border-border bg-surface">
-          {requests.map((request) => (
+          {paged.rows.map((request) => (
             <li key={request.id} className="p-4">
               <RequestLine request={request} />
 
@@ -149,6 +178,10 @@ function TakenTab({ requests, year }: { requests: LeaveRequestView[]; year: numb
             </li>
           ))}
         </ul>
+      )}
+
+      {requests.length > 0 && (
+        <Pagination paged={paged} pathname="/leave" query={query} className="mt-6" />
       )}
     </section>
   );

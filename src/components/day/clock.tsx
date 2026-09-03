@@ -8,6 +8,7 @@ import { clockIn, clockOut } from "@/lib/actions/day";
 import { idleState } from "@/lib/actions/state";
 import { locationErrorMessage } from "@/lib/geo";
 import { cn } from "@/lib/utils";
+import { useBusyWhile } from "@/components/forms/use-busy-while";
 
 /**
  * Start and finish, as one control that is only ever one thing.
@@ -52,7 +53,9 @@ export function Clock({
   fenced: boolean;
 }) {
   const [inState, startDay, starting] = useActionState(clockIn, idleState);
+  useBusyWhile(starting, "Working");
   const [outState, endDay, ending] = useActionState(clockOut, idleState);
+  useBusyWhile(ending, "Working");
 
   const form = useRef<HTMLFormElement>(null);
   const lat = useRef<HTMLInputElement>(null);

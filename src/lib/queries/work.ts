@@ -7,6 +7,7 @@ import type {
   StaffRow,
   TaskCommentRow,
   TaskRow,
+  TaskStatus,
 } from "@/types/database";
 import type { TrackerSession } from "@/lib/auth/session";
 
@@ -112,7 +113,20 @@ export interface BoardProject {
 }
 
 export interface TaskWithAssignee extends TaskRow {
+  /**
+   * The first person on it, kept for everything written before a task could
+   * have several. Superseded by `assignees` below.
+   */
   assignee: { id: string; full_name: string } | null;
+
+  /**
+   * Everybody it is assigned to.
+   *
+   * A task can belong to two people — the owner's rule — and it has to appear
+   * for both of them. `assignee` alone would show it to whichever of them the
+   * trigger happened to pick.
+   */
+  assignees: { id: string; full_name: string; designation_key: string | null }[];
 }
 
 export async function getBoard(
@@ -148,7 +162,21 @@ export async function getBoard(
         swallowed and an empty array looks exactly like a project with no work
         in it. Found on 2026-08-30 by an admin board that would not drag.
       */
-      .select("*, assignee:staff!tasks_assignee_id_fkey(id, full_name)")
+      /*
+        Both joins into `staff` are named explicitly, and both have to be.
+
+        `tasks` has two foreign keys into staff, and so does `task_assignees` —
+        who it is for, and who gave it to them. An unnamed embed comes back as
+        "more than one relationship was found", the query returns nothing, and
+        the board renders empty with the failure only in a log. Six browser
+        tests caught it; a person would have seen a blank project.
+      */
+      .select(
+        `*, assignee:staff!tasks_assignee_id_fkey(id, full_name),
+         assignees:task_assignees(
+           staff:staff!task_assignees_staff_id_fkey(id, full_name, designation_key)
+         )`,
+      )
       .eq("project_id", id)
       .order("sort_order", { ascending: true }),
     supabase.from("project_phases").select("*").eq("project_id", id).order("sort_order"),
@@ -198,7 +226,23 @@ export async function getBoard(
   return {
     project: project as unknown as BoardProject["project"],
     phases: phasesResult.data ?? [],
-    tasks: (tasksResult.data ?? []) as unknown as TaskWithAssignee[],
+    /*
+      Flattened here rather than in every screen that reads a task.
+
+      PostgREST returns the join as rows of { staff: {...} }, which is the
+      shape of the join table and not the shape anybody wants. Doing it once
+      means no page has to know that task_assignees exists.
+    */
+    tasks: ((tasksResult.data ?? []) as unknown as (Omit<TaskWithAssignee, "assignees"> & {
+      assignees?: { staff: TaskWithAssignee["assignees"][number] | null }[];
+    })[]).map((task) => ({
+      ...task,
+      assignees: (task.assignees ?? [])
+        .map((row) => row.staff)
+        .filter((person): person is TaskWithAssignee["assignees"][number] =>
+          Boolean(person),
+        ),
+    })),
     team,
     canWork,
   };
@@ -237,6 +281,42 @@ export interface TaskDetail {
   transfers: TransferView[];
   /** Time recorded against it. Staff only, by policy rather than by a filter. */
   time: TimeEntryView[];
+
+  /**
+   * Every move of this card, newest first — with who moved it, who picked it
+   * up, and why.
+   *
+   * The reason is asked for at the drop and was, until now, recorded and never
+   * shown. "Why is this blocked" had an answer sitting in a table nobody could
+   * reach. This is where somebody actually reads it.
+   */
+  history: TaskEventView[];
+
+  /**
+   * Everybody this task is assigned to, and who gave it to them.
+   *
+   * The owner asked to see "kisne task assign". It was being recorded on every
+   * assignment and drawn nowhere, so the question had an answer sitting in a
+   * table nobody could reach.
+   */
+  assignees: {
+    id: string;
+    name: string;
+    /** The name as it was when they assigned it. Outlives their account. */
+    assignedBy: string | null;
+    assignedAt: string;
+  }[];
+}
+
+export interface TaskEventView {
+  id: string;
+  from_status: TaskStatus | null;
+  to_status: TaskStatus;
+  /** The name as it was, so this still reads correctly after somebody leaves. */
+  moved_by_name: string;
+  handed_to_name: string | null;
+  reason: string | null;
+  created_at: string;
 }
 
 export async function getTask(taskId: string): Promise<TaskDetail | null> {
@@ -260,6 +340,29 @@ export async function getTask(taskId: string): Promise<TaskDetail | null> {
     in this file, and there must not be — that is the difference between a rule
     and a habit.
   */
+  /*
+    How it got here.
+
+    Read with everything else rather than on demand: a task page is opened to
+    find out what is happening to a card, and "what happened to it" is most of
+    that answer.
+  */
+  /* Who it is for, and who gave it to them. Named join: this table has two
+     foreign keys into staff, and an unnamed embed comes back empty. */
+  const { data: assignees } = await supabase
+    .from("task_assignees")
+    .select(
+      "staff_id, assigned_by_name, assigned_at, staff:staff!task_assignees_staff_id_fkey(full_name)",
+    )
+    .eq("task_id", taskId)
+    .order("assigned_at");
+
+  const { data: history } = await supabase
+    .from("task_events")
+    .select("id, from_status, to_status, moved_by_name, handed_to_name, reason, created_at")
+    .eq("task_id", taskId)
+    .order("created_at", { ascending: false });
+
   const { data: comments, error: commentsError } = await supabase
     .from("task_comments")
     .select("*, staff:staff(full_name), client:client_users(full_name)")
@@ -350,6 +453,19 @@ export async function getTask(taskId: string): Promise<TaskDetail | null> {
       toId: row.to_staff_id,
       fromName: row.from_person?.full_name ?? "Someone",
       toName: row.to_person?.full_name ?? "Someone",
+    })),
+    history: (history ?? []) as unknown as TaskEventView[],
+    assignees: ((assignees ?? []) as unknown as {
+      staff_id: string;
+      assigned_by_name: string | null;
+      assigned_at: string;
+      staff: { full_name: string } | { full_name: string }[] | null;
+    }[]).map((row) => ({
+      id: row.staff_id,
+      name:
+        (Array.isArray(row.staff) ? row.staff[0] : row.staff)?.full_name ?? "Someone",
+      assignedBy: row.assigned_by_name,
+      assignedAt: row.assigned_at,
     })),
   };
 }

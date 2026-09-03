@@ -62,8 +62,19 @@ test("can hand their own work to a colleague, and it does not move until accepte
   // about to render perfectly well — which is how a suite quietly stops testing.
   await expect(page.locator("main a[href^='/task/']").first()).toBeVisible();
 
+  /*
+    Whoever is signed in, read from the header rather than written down here.
+
+    This matched "Rahul Kumar" — the person who happened to hold the test
+    account when it was written. The day the suite ran as a different developer
+    it found somebody else's card, clicked it, and failed looking for a
+    handover button that correctly was not there: a broken test reported as a
+    broken feature.
+  */
+  const who = await page.getByTestId("signed-in-name").innerText();
+
   const mine = page
-    .locator("main li", { hasText: "Rahul Kumar" })
+    .locator("main li", { hasText: who })
     .locator("a[href^='/task/']")
     .first();
 

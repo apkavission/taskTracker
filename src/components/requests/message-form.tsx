@@ -8,6 +8,7 @@ import { FIELD } from "@/components/ui/field";
 import { sendMessage } from "@/lib/actions/conversation";
 import { idleState } from "@/lib/actions/state";
 import { cn } from "@/lib/utils";
+import { useBusyWhile } from "@/components/forms/use-busy-while";
 
 /**
  * Saying something on a request.
@@ -32,6 +33,7 @@ export function MessageForm({
   placeholder?: string;
 }) {
   const [state, action, pending] = useActionState(sendMessage, idleState);
+  useBusyWhile(pending, "Sending message");
   const form = useRef<HTMLFormElement>(null);
 
   useEffect(() => {

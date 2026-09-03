@@ -7,6 +7,7 @@ import { Field, FIELD } from "@/components/ui/field";
 import { addWorkLog } from "@/lib/actions/day";
 import { idleState } from "@/lib/actions/state";
 import { cn } from "@/lib/utils";
+import { useBusyWhile } from "@/components/forms/use-busy-while";
 
 /**
  * One line of the day.
@@ -29,6 +30,7 @@ export function WorkLogForm({
   projects: { id: string; name: string; slug: string }[];
 }) {
   const [state, action, pending] = useActionState(addWorkLog, idleState);
+  useBusyWhile(pending, "Adding work log");
   const form = useRef<HTMLFormElement>(null);
 
   useEffect(() => {

@@ -9,6 +9,7 @@ import { idleState } from "@/lib/actions/state";
 import { asDays, DAY_PARTS, workingDays, type LeaveType } from "@/lib/leave";
 import { cn } from "@/lib/utils";
 import type { DayPart } from "@/types/database";
+import { useBusyWhile } from "@/components/forms/use-busy-while";
 
 /**
  * Asking for time off.
@@ -36,6 +37,7 @@ export function LeaveForm({
   balances: { kind: string; label: string; left: number; counted: boolean }[];
 }) {
   const [state, action, pending] = useActionState(requestLeave, idleState);
+  useBusyWhile(pending, "Working");
   const form = useRef<HTMLFormElement>(null);
 
   const [from, setFrom] = useState("");

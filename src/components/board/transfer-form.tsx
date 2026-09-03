@@ -8,6 +8,7 @@ import { Field, FIELD } from "@/components/ui/field";
 import { offerTransfer } from "@/lib/actions/transfer";
 import { idleState } from "@/lib/actions/state";
 import { cn } from "@/lib/utils";
+import { useBusyWhile } from "@/components/forms/use-busy-while";
 
 /**
  * Handing your task to a colleague.
@@ -32,6 +33,7 @@ export function TransferForm({
   colleagues: { id: string; full_name: string }[];
 }) {
   const [state, action, pending] = useActionState(offerTransfer, idleState);
+  useBusyWhile(pending, "Working");
   const [open, setOpen] = useState(false);
 
   if (colleagues.length === 0) {

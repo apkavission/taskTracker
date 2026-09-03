@@ -1,154 +1,143 @@
-"use client";
-
-import { useActionState, useState } from "react";
-import { CheckCircle2, Undo2 } from "lucide-react";
-import { BrandSpinner } from "@/components/brand/brand-loader";
-import { Button } from "@/components/ui/button";
-import { FIELD } from "@/components/ui/field";
-import { markPartDone, reopenPart } from "@/lib/actions/conversation";
-import { idleState } from "@/lib/actions/state";
+import Link from "next/link";
+import { CheckCircle2, CircleDashed } from "lucide-react";
+import { Badge } from "@/components/admin/badge";
+import { TASK_STATUS_LABEL, TASK_TONE } from "@/lib/labels";
+import type { TaskStatus } from "@/types/database";
 import { cn } from "@/lib/utils";
 
+export interface MyTask {
+  id: string;
+  title: string;
+  status: TaskStatus;
+  priority: string;
+  dueDate: string | null;
+  /** Everybody else on it, when it is shared. */
+  withOthers: string[];
+}
+
 /**
- * Your part of the documented work, on this project.
+ * Your work on this project, and nobody else's.
  *
- * **One person, one decision.** Four developers on a project means four of
- * these. One person's "finished" is one person's opinion about their own work,
- * and a project marked delivered on it would be a client invited to inspect
- * something that does not exist yet.
+ * ---------------------------------------------------------------------------
+ * **The owner's rule: an employee sees their own tasks here.** The board below
+ * is the shared picture — everybody's work, because moving a card between
+ * people is the whole point of it. This is the other question, and it is the
+ * one somebody opens a project to answer: *what am I meant to be doing.*
  *
- * **What pressing it does is said before it is pressed**, because it is not
- * small: when the last person marks their part done, the project counts as
- * delivered and the client's agreed change rounds open. Somebody should not
- * discover that afterwards.
+ * A board of forty cards does not answer that. Six of them are yours and the
+ * rest are noise you have to filter by eye, every time.
  *
- * Taking it back is possible and is not hidden. Work is found to be unfinished
- * all the time, and the alternative is somebody leaving a project marked
- * delivered because there was no way to say otherwise.
+ * **A task shared with somebody else still appears**, and says who with. A task
+ * can belong to two people, and showing it to only one of them is how both of
+ * them assume the other is doing it.
+ *
+ * ---------------------------------------------------------------------------
+ * **There is no "mark my part done" button any more.**
+ *
+ * It was a second opinion about a fact the tasks already state, and the two
+ * disagreed in both directions: somebody finished their last task and forgot to
+ * press it, so the project never counted as delivered; or pressed it and was
+ * then given another task, and the project claimed their part was finished
+ * while they were still working.
+ *
+ * It is worked out now — `portal.recompute_member_done` — and it un-marks
+ * itself the moment somebody is given more work, which no button could do.
  */
 export function MyPart({
-  projectId,
   completedAt,
-  note,
+  tasks,
   othersLeft,
 }: {
-  projectId: string;
   completedAt: string | null;
-  note: string | null;
-  /** How many colleagues have not marked their part done yet. */
+  /** This person's own tasks on this project. */
+  tasks: MyTask[];
+  /** How many colleagues still have work outstanding. */
   othersLeft: number;
 }) {
-  const [doneState, done, saving] = useActionState(markPartDone, idleState);
-  const [openState, reopen, reopening] = useActionState(reopenPart, idleState);
-  const [confirming, setConfirming] = useState(false);
-
-  const state = completedAt ? openState : doneState;
-
-  if (completedAt) {
-    return (
-      <div className="rounded-2xl border border-success/40 bg-success-soft p-5">
-        <p className="flex items-start gap-2 text-sm">
-          <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" aria-hidden />
-          <span>
-            <span className="font-medium">Your part is marked done.</span>{" "}
-            {othersLeft > 0
-              ? `${othersLeft} other ${othersLeft === 1 ? "person has" : "people have"} still to mark theirs.`
-              : "Everybody has, so this project counts as delivered."}
-          </span>
-        </p>
-
-        {note && <p className="measure mt-2 text-sm text-text-muted">{note}</p>}
-
-        <form action={reopen} className="mt-3">
-          <input type="hidden" name="project_id" value={projectId} />
-          <Button type="submit" variant="quiet" disabled={reopening} className="py-2 text-sm">
-            {reopening ? <BrandSpinner className="size-3" /> : <Undo2 className="size-4" aria-hidden />}
-            {reopening ? "Reopening" : "Actually, there is more to do"}
-          </Button>
-        </form>
-
-        {state.status !== "idle" && state.message ? (
-          <p
-            role={state.status === "error" ? "alert" : "status"}
-            className={cn(
-              "mt-2 text-sm",
-              state.status === "error" ? "text-danger" : "text-success",
-            )}
-          >
-            {state.message}
-          </p>
-        ) : null}
-      </div>
-    );
-  }
+  const finished = completedAt !== null;
+  const open = tasks.filter(
+    (task) => task.status !== "done" && task.status !== "cancelled",
+  );
 
   return (
-    <div className="rounded-2xl border border-border bg-surface p-5">
-      <h2 className="text-sm font-semibold">Your part of this project</h2>
+    <section
+      className={cn(
+        "rounded-2xl border p-5",
+        finished ? "border-success/40 bg-success-soft/50" : "border-border bg-surface",
+      )}
+    >
+      <h2 className="flex items-center gap-2 text-sm font-medium">
+        {finished ? (
+          <CheckCircle2 className="size-4 shrink-0 text-success" aria-hidden />
+        ) : (
+          <CircleDashed className="size-4 shrink-0 text-text-subtle" aria-hidden />
+        )}
+        Your work here
+      </h2>
 
-      {confirming ? (
-        <form action={done} className="mt-3 space-y-3">
-          <input type="hidden" name="project_id" value={projectId} />
+      <p className="mt-1.5 text-sm text-text-muted">
+        {tasks.length === 0 ? (
+          "Nothing on this project is assigned to you yet."
+        ) : finished ? (
+          <>
+            All {tasks.length} {tasks.length === 1 ? "task" : "tasks"} assigned to
+            you are finished.
+            {othersLeft > 0 && (
+              <>
+                {" "}
+                {othersLeft} {othersLeft === 1 ? "colleague" : "colleagues"} still
+                {othersLeft === 1 ? " has" : " have"} work outstanding.
+              </>
+            )}
+          </>
+        ) : (
+          <>
+            {open.length} of your {tasks.length}{" "}
+            {tasks.length === 1 ? "task is" : "tasks are"} still open.
+          </>
+        )}
+      </p>
 
-          <p className="measure text-sm text-text-muted">
-            Marking your part done says the work you were given is finished.
-            {othersLeft > 0
-              ? ` ${othersLeft} other ${othersLeft === 1 ? "person" : "people"} still to mark theirs — the project is delivered once everybody has.`
-              : " You are the last one, so this project becomes delivered and the client's agreed changes open."}
-          </p>
+      {tasks.length > 0 && (
+        <ul className="mt-4 divide-y divide-border rounded-xl border border-border bg-surface">
+          {tasks.map((task) => (
+            <li key={task.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 p-3">
+              <Link
+                href={`/task/${task.id}`}
+                className="min-w-0 flex-1 truncate text-sm underline-offset-2 hover:underline"
+              >
+                {task.title}
+              </Link>
 
-          <label className="sr-only" htmlFor={`note-${projectId}`}>
-            Anything worth saying
-          </label>
-          <textarea
-            id={`note-${projectId}`}
-            name="note"
-            rows={2}
-            maxLength={1000}
-            placeholder="Anything worth saying — what is done, what was left out and why."
-            className={cn(FIELD, "resize-y")}
-          />
+              {/*
+                Only High and Urgent are drawn. Low and Normal are for whoever
+                planned the work — a list where every row says "normal" tells
+                nobody anything, and the two that matter stop standing out.
+              */}
+              {task.priority === "urgent" && <Badge tone="danger">Urgent</Badge>}
+              {task.priority === "high" && <Badge tone="warning">High</Badge>}
 
-          <div className="flex flex-wrap gap-2">
-            <Button type="submit" disabled={saving}>
-              {saving ? <BrandSpinner /> : <CheckCircle2 className="size-4" aria-hidden />}
-              {saving ? "Saving" : "Yes, my part is done"}
-            </Button>
-            <Button type="button" variant="quiet" onClick={() => setConfirming(false)}>
-              Not yet
-            </Button>
-          </div>
-        </form>
-      ) : (
-        <>
-          <p className="measure mt-1 text-sm text-text-muted">
-            Say so when the work you were given is finished. The project counts as
-            delivered once everybody on it has.
-          </p>
+              <Badge tone={TASK_TONE[task.status]}>
+                {TASK_STATUS_LABEL[task.status]}
+              </Badge>
 
-          <Button
-            type="button"
-            variant="secondary"
-            className="mt-3"
-            onClick={() => setConfirming(true)}
-          >
-            <CheckCircle2 className="size-4" aria-hidden />
-            Mark my part done
-          </Button>
-        </>
+              {task.withOthers.length > 0 && (
+                <span className="text-xs text-text-subtle">
+                  with {task.withOthers.join(", ")}
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
       )}
 
-      {state.status !== "idle" && state.message ? (
-        <p
-          role={state.status === "error" ? "alert" : "status"}
-          className={cn(
-            "mt-2 text-sm",
-            state.status === "error" ? "text-danger" : "text-success",
-          )}
-        >
-          {state.message}
-        </p>
-      ) : null}
-    </div>
+      {/* Said plainly, because somebody used to press a button here and will
+          look for it. Being told it happens by itself beats finding the control
+          gone and assuming something is broken. */}
+      <p className="mt-3 text-xs text-text-subtle">
+        Whether your part is done works itself out from these — there is nothing
+        to mark.
+      </p>
+    </section>
   );
 }

@@ -48,8 +48,8 @@
 
   /* -- Text -------------------------------------------------------------- */
   --text: #0b1220;
-  --text-muted: #475467;
-  --text-subtle: #54607a;
+  --text-muted: #334155;
+  --text-subtle: #475569;
   --text-inverse: #ffffff;
 
   /* -- Accent ------------------------------------------------------------ */
@@ -108,9 +108,9 @@
     --border-strong: #33404f;
     --ring: #2dd4bf;
 
-    --text: #e8edf4;
-    --text-muted: #98a5b6;
-    --text-subtle: #808fa2;
+    --text: #f3f6fb;
+    --text-muted: #c8d3e0;
+    --text-subtle: #a9b6c6;
     --text-inverse: #04201f;
 
     --accent: #2dd4bf;
@@ -157,9 +157,9 @@
   --border-strong: #33404f;
   --ring: #2dd4bf;
 
-  --text: #e8edf4;
-  --text-muted: #98a5b6;
-  --text-subtle: #808fa2;
+  --text: #f3f6fb;
+  --text-muted: #c8d3e0;
+  --text-subtle: #a9b6c6;
   --text-inverse: #04201f;
 
   --accent: #2dd4bf;
@@ -364,6 +364,57 @@ body {
   to {
     opacity: 1;
     transform: none;
+  }
+}
+
+/*
+  The emoji panel and the attachment chips arriving.
+
+  Short, and from the corner they belong to, so it reads as the panel coming out
+  of the button rather than as something fading in over the page.
+*/
+@keyframes emoji-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/*
+  A toast arriving.
+
+  From below, because that is where it lives — a line that slides down from
+  nowhere reads as a banner rather than as an answer to what was just pressed.
+*/
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/*
+  The send button while a message is on its way.
+
+  It leans the way it sends rather than swapping in a spinner: a spinner on a
+  control this small reads as a different button having appeared, and this is
+  the one moment somebody is watching that exact spot.
+*/
+@keyframes send-away {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(3px);
   }
 }
 

@@ -8,6 +8,7 @@ import { Field, FIELD } from "@/components/ui/field";
 import { createTask } from "@/lib/actions/board";
 import { idleState } from "@/lib/actions/state";
 import { cn } from "@/lib/utils";
+import { useBusyWhile } from "@/components/forms/use-busy-while";
 
 /**
  * Add a task, without leaving the board.
@@ -24,6 +25,7 @@ import { cn } from "@/lib/utils";
  */
 export function NewTaskForm({ projectId }: { projectId: string }) {
   const [state, action, pending] = useActionState(createTask, idleState);
+  useBusyWhile(pending, "Creating task");
   const [open, setOpen] = useState(false);
   const form = useRef<HTMLFormElement>(null);
 

@@ -8,6 +8,7 @@ import { FIELD } from "@/components/ui/field";
 import { addComment } from "@/lib/actions/board";
 import { idleState } from "@/lib/actions/state";
 import { cn } from "@/lib/utils";
+import { useBusyWhile } from "@/components/forms/use-busy-while";
 
 /**
  * Say something on a task.
@@ -33,6 +34,7 @@ export function CommentForm({
   canWriteInternal: boolean;
 }) {
   const [state, action, pending] = useActionState(addComment, idleState);
+  useBusyWhile(pending, "Adding comment");
   const [internal, setInternal] = useState(false);
   const [seen, setSeen] = useState(state);
   const form = useRef<HTMLFormElement>(null);

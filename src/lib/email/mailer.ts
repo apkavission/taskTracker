@@ -1,7 +1,21 @@
 import "server-only";
 
 import nodemailer, { type Transporter } from "nodemailer";
-import { actionButton, escapeHtml, logoAttachment, renderEmail } from "@/lib/email/layout";
+import { logoAttachment, renderEmail, type EmailBrand } from "@/lib/email/layout";
+
+/**
+ * Who these emails are from, in the footer.
+ *
+ * Stated once here rather than in each message. The company website reads the
+ * same fields out of its settings table; this application has none, so this
+ * constant is the one place an address changes.
+ */
+const BRAND: EmailBrand = {
+  companyName: "Apka Vission",
+  legalName: "Apka Saathi Private Limited",
+  email: "hello@apkavission.com",
+  siteUrl: "https://apkavission.com",
+};
 
 /**
  * Outbound mail from the tracker.
@@ -35,12 +49,28 @@ import { actionButton, escapeHtml, logoAttachment, renderEmail } from "@/lib/ema
  * filtered into a folder, after which the important two are missed as well.
  */
 
+/**
+ * One part travelling inside the message.
+ *
+ * Named rather than written inline because `layout.ts` refers to it: the logo
+ * is attached with a `cid` and referenced from the header, so the two files
+ * have to agree on the shape. It was inline until 2026-09-03, when the shared
+ * layout arrived expecting a name for it.
+ */
+export interface MailAttachment {
+  filename: string;
+  content: Buffer;
+  /** The id the HTML references as `cid:…`, for an image that must render
+      without "show images". */
+  cid?: string;
+}
+
 export interface MailMessage {
   to: string;
   subject: string;
   text: string;
   html?: string;
-  attachments?: { filename: string; content: Buffer; cid?: string }[];
+  attachments?: MailAttachment[];
 }
 
 export type MailResult =
@@ -136,18 +166,6 @@ export async function buildHandoverEmail(input: {
     "Apka Saathi Private Limited",
   ].join("\n");
 
-  const body = `
-    <p style="margin:20px 0 0;font:400 15px/1.6 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0b1220">${escapeHtml(opening)}</p>
-
-    <p style="margin:16px 0 0;padding:14px 16px;background:#f4f6f8;border-radius:10px;font:400 14px/1.6 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#344054">${escapeHtml(input.reason)}</p>
-
-    <p style="margin:16px 0 0;font:400 13px/1.6 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#667085">
-      It stays with ${escapeHtml(input.fromName)} until you answer, and you answer once — accept it, or refuse with a reason.
-    </p>
-
-    ${actionButton(link, "Open the task")}
-  `;
-
   return {
     to: input.to,
     subject: `${input.fromName} wants to hand you a task`,
@@ -155,8 +173,21 @@ export async function buildHandoverEmail(input: {
     html: renderEmail({
       preheader: opening,
       heading: "Work offered to you",
-      intro: `Hello ${input.toName},`,
-      body,
+      intro: `Hello ${input.toName}. ${opening}`,
+      button: { label: "Open the task", href: link },
+
+      /*
+        The reason set apart from our words, not run in with them.
+
+        It is the half of this message that decides the answer — "Rahul wants to
+        hand you a task" tells you to go and look; the reason tells you whether
+        you can say yes. The shared frame draws a block with a rule down the
+        side, so it reads as somebody's words rather than as ours.
+      */
+      blocks: [{ label: `What ${input.fromName} said`, body: input.reason }],
+
+      note: `It stays with ${input.fromName} until you answer, and you answer once — accept it, or refuse with a reason.`,
+      brand: BRAND,
     }),
     attachments: [await logoAttachment()],
   };
@@ -197,18 +228,6 @@ export async function buildLeaveDecisionEmail(input: {
     "Apka Saathi Private Limited",
   ].join("\n");
 
-  const body = `
-    <p style="margin:20px 0 0;font:400 15px/1.6 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0b1220">${escapeHtml(opening)}</p>
-
-    ${
-      input.note
-        ? `<p style="margin:16px 0 0;padding:14px 16px;background:#f4f6f8;border-radius:10px;font:400 14px/1.6 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#344054">${escapeHtml(input.note)}<br><span style="color:#667085">— ${escapeHtml(input.decidedBy)}</span></p>`
-        : ""
-    }
-
-    ${actionButton(link, "See your leave")}
-  `;
-
   return {
     to: input.to,
     subject: input.approved ? "Your leave is approved" : "About your leave request",
@@ -216,8 +235,25 @@ export async function buildLeaveDecisionEmail(input: {
     html: renderEmail({
       preheader: opening,
       heading: input.approved ? "Leave approved" : "Leave not approved",
-      intro: `Hello ${input.name},`,
-      body,
+      intro: `Hello ${input.name}. ${opening}`,
+
+      /* The dates, back in writing. Somebody planning a week around this answer
+         should not have to go and check which request it was about. */
+      rows: [
+        ["Dates", dates],
+        ["Answered by", input.decidedBy],
+      ],
+
+      /*
+        A refusal always carries a reason — the table refuses to record one
+        without — so the block is there whenever it matters. An approval often
+        has nothing to add, and an empty quoted box reads as a message somebody
+        forgot to finish.
+      */
+      blocks: input.note ? [{ label: `${input.decidedBy} said`, body: input.note }] : [],
+
+      button: { label: "See your leave", href: link },
+      brand: BRAND,
     }),
     attachments: [await logoAttachment()],
   };

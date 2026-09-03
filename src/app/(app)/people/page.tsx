@@ -4,6 +4,8 @@ import { EntitlementField } from "@/components/people/entitlement-field";
 import { MenuGrants } from "@/components/people/menu-grants";
 import { OwnerTag, RoleNote } from "@/components/role-note";
 import { activeTab, Tabs, type TabDefinition } from "@/components/ui/tabs";
+import { Pagination } from "@/components/ui/pagination";
+import { PAGE_SIZE, requestedPage, resolve, type Query } from "@/lib/pagination";
 import { requireMenu } from "@/lib/auth/session";
 import { getPeople } from "@/lib/queries/people";
 import { cn } from "@/lib/utils";
@@ -29,13 +31,29 @@ export const metadata: Metadata = { title: "People" };
 export default async function PeoplePage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string }>;
+  searchParams: Promise<Query>;
 }) {
   const session = await requireMenu("people");
-  const { tab: wanted } = await searchParams;
+
+  const query = await searchParams;
+  const wanted = typeof query.tab === "string" ? query.tab : undefined;
 
   const { people, types, year } = await getPeople();
   const active = people.filter((person) => person.isActive);
+
+  /*
+    Ten names a page, on the same pager every other list in the estate uses.
+
+    The counts on the tabs stay whole — "the team, 14" is the size of the team,
+    not the size of a page, and a tab that counted only what is on screen would
+    be worse than one with no number at all.
+  */
+  const request = requestedPage(query, PAGE_SIZE);
+  const paged = resolve(
+    people.slice(request.from, request.to + 1),
+    people.length,
+    request,
+  );
 
   const tabs: TabDefinition[] = [
     { key: "team", label: "The team", count: active.length },
@@ -64,7 +82,7 @@ export default async function PeoplePage({
       {/* ------------------------------------------------------------------ */}
       {tab.key === "team" && (
         <ul className="mt-8 space-y-4">
-          {people.map((person) => (
+          {paged.rows.map((person) => (
             <li
               key={person.id}
               className={cn(
@@ -119,6 +137,10 @@ export default async function PeoplePage({
             </li>
           )}
         </ul>
+      )}
+
+      {tab.key === "team" && people.length > 0 && (
+        <Pagination paged={paged} pathname="/people" query={query} className="mt-6" />
       )}
 
       {/* ------------------------------------------------------------------ */}

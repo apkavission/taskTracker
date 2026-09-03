@@ -2,7 +2,7 @@ import "server-only";
 
 import { createClient } from "@/lib/supabase/server";
 import { asHours } from "@/lib/hours";
-import type { ClientProjectRow } from "@/types/database";
+import type { AttendanceBreakRow, ClientProjectRow } from "@/types/database";
 
 /**
  * One person's working day.
@@ -41,6 +41,12 @@ export interface Day {
   logs: WorkLogRow[];
   /** Minutes on the clock so far, or for the whole day once finished. */
   clockedMinutes: number;
+  /** Every break today, oldest first. The last may still be open. */
+  breaks: AttendanceBreakRow[];
+  /** Their total, counting an open one up to now. */
+  breakMinutes: number;
+  /** Clocked less breaks — the figure a payslip is built from. */
+  workedMinutes: number;
   /** Minutes accounted for in the write-up. */
   loggedMinutes: number;
   /** Projects this person can log against — the ones they are on. */
@@ -98,6 +104,32 @@ export async function getMyDay(staffId: string): Promise<Day> {
           .order("name")
       : { data: [] };
 
+  /*
+    The day's breaks, and the minutes they came to.
+
+    An open break is measured to now, so the figure moves while somebody is on
+    one — which is right on this screen, where it is answering "how long have I
+    been away". The payroll figure comes from `portal.worked_minutes()` in the
+    database, which refuses to answer at all until the day is closed.
+  */
+  const { data: breakRows } = attendance
+    ? await supabase
+        .from("attendance_breaks")
+        .select("id, started_at, ended_at, note")
+        .eq("attendance_id", attendance.id)
+        .order("started_at")
+    : { data: [] };
+
+  const breaks = (breakRows ?? []) as AttendanceBreakRow[];
+
+  const breakMinutes = breaks.reduce((sum, entry) => {
+    const ended = entry.ended_at ? new Date(entry.ended_at) : new Date();
+    return (
+      sum +
+      Math.max(0, Math.round((ended.getTime() - new Date(entry.started_at).getTime()) / 60000))
+    );
+  }, 0);
+
   const clockedMinutes = attendance
     ? Math.max(
         0,
@@ -113,6 +145,14 @@ export async function getMyDay(staffId: string): Promise<Day> {
     attendance,
     logs,
     clockedMinutes,
+    breaks,
+    breakMinutes,
+
+    /* What was actually worked: the clocked span less the breaks. Floored at
+       zero rather than allowed negative, which only happens if a break somehow
+       outlives the day and is a data problem, not a number to print. */
+    workedMinutes: Math.max(0, clockedMinutes - breakMinutes),
+
     loggedMinutes: logs.reduce((sum, log) => sum + log.minutes, 0),
     projects: (projects ?? []) as Day["projects"],
   };
@@ -234,13 +274,41 @@ export interface DayHistoryEntry {
   /** Zero for a day that was started and never finished — see below. */
   clockedMinutes: number;
   loggedMinutes: number;
-  logs: WorkLogRow[];
+
+  /**
+   * Time on breaks, and how many.
+   *
+   * Kept apart from the clocked total rather than subtracted from it. Both
+   * numbers are facts and they answer different questions — "how long were
+   * they here" and "how much of that was a break" — and a single number that
+   * quietly means the first minus the second is one nobody can check.
+   */
+  breakMinutes: number;
+  breaks: number;
+
+  /** Time on the clock that no write-up accounts for. Never negative. */
+  unaccountedMinutes: number;
+
+  logs: WorkLogEntry[];
+}
+
+/** One line of a write-up, with enough around it to be read months later. */
+export interface WorkLogEntry {
+  id: string;
+  minutes: number;
+  summary: string;
+  /** Which project, and whose. A project name alone is half the answer. */
+  project: string | null;
+  client: string | null;
+  /** The task it was against, when it was against one. */
+  task: string | null;
 }
 
 export interface DayHistory {
   entries: DayHistoryEntry[];
   clockedMinutes: number;
   loggedMinutes: number;
+  breakMinutes: number;
   /** Days with a clock-in that was never closed. Shown, not silently fixed. */
   unfinished: number;
 }
@@ -268,14 +336,18 @@ export async function getDayHistory(
   const [attendanceResult, logsResult] = await Promise.all([
     supabase
       .from("attendance")
-      .select("id, on_date, clock_in, clock_out, adjust_note")
+      /* The breaks come with the day rather than as a second round trip keyed
+         by attendance id — they are part of what the day was. */
+      .select("id, on_date, clock_in, clock_out, adjust_note, breaks:attendance_breaks(started_at, ended_at)")
       .eq("staff_id", staffId)
       .gte("on_date", from)
       .lte("on_date", to)
       .order("on_date", { ascending: false }),
     supabase
       .from("work_logs")
-      .select("*, project:client_projects(name, slug)")
+      /* The client as well as the project. "Three hours on Clinic website" is
+         half an answer when there are two clinics. */
+      .select("*, project:client_projects(name, slug, client:clients(name)), task:tasks(title)")
       .eq("staff_id", staffId)
       .gte("on_date", from)
       .lte("on_date", to)
@@ -287,14 +359,30 @@ export async function getDayHistory(
   if (logsResult.error)
     console.error("[day] history logs failed:", logsResult.error.message);
 
-  const logsByDate = new Map<string, WorkLogRow[]>();
-  for (const log of (logsResult.data ?? []) as unknown as WorkLogRow[]) {
+  const logsByDate = new Map<string, HistoryLog[]>();
+  for (const log of (logsResult.data ?? []) as unknown as HistoryLog[]) {
     const list = logsByDate.get(log.on_date) ?? [];
     list.push(log);
     logsByDate.set(log.on_date, list);
   }
 
-  const attendance = (attendanceResult.data ?? []) as AttendanceRow[];
+  /*
+    Widened where the embeds are.
+
+    `AttendanceRow` and `WorkLogRow` describe the tables; these two reads ask
+    for joined rows as well, and the row types cannot know about them. Named
+    here rather than cast at each use, so the shape is stated once.
+  */
+  type HistoryAttendance = AttendanceRow & {
+    breaks?: { started_at: string; ended_at: string | null }[];
+  };
+
+  type HistoryLog = WorkLogRow & {
+    project?: { name: string; slug: string; client?: { name: string } | null } | null;
+    task?: { title: string } | null;
+  };
+
+  const attendance = (attendanceResult.data ?? []) as unknown as HistoryAttendance[];
   const dates = new Set<string>([...attendance.map((row) => row.on_date), ...logsByDate.keys()]);
 
   const entries: DayHistoryEntry[] = [...dates]
@@ -307,18 +395,31 @@ export async function getDayHistory(
         on_date: date,
         clockIn: row?.clock_in ?? null,
         clockOut: row?.clock_out ?? null,
-        clockedMinutes:
-          row?.clock_out && row.clock_in
-            ? Math.max(
-                0,
-                Math.round(
-                  (new Date(row.clock_out).getTime() - new Date(row.clock_in).getTime()) /
-                    60000,
-                ),
-              )
-            : 0,
+        clockedMinutes: clocked(row),
         loggedMinutes: logs.reduce((sum, log) => sum + log.minutes, 0),
-        logs,
+
+        /* Only breaks that ended. One still running has no length yet, and
+           counting "now minus when it started" would make yesterday's forgotten
+           break grow overnight. */
+        breakMinutes: breakTotal(row),
+        breaks: (row?.breaks ?? []).filter((entry) => entry.ended_at).length,
+
+        unaccountedMinutes: Math.max(
+          0,
+          clocked(row) - breakTotal(row) - logs.reduce((sum, log) => sum + log.minutes, 0),
+        ),
+
+        logs: logs.map((log) => {
+          const project = one(log.project);
+          return {
+            id: log.id,
+            minutes: log.minutes,
+            summary: log.summary,
+            project: project?.name ?? null,
+            client: one(project?.client)?.name ?? null,
+            task: one(log.task)?.title ?? null,
+          };
+        }),
       };
     });
 
@@ -326,6 +427,59 @@ export async function getDayHistory(
     entries,
     clockedMinutes: entries.reduce((sum, entry) => sum + entry.clockedMinutes, 0),
     loggedMinutes: entries.reduce((sum, entry) => sum + entry.loggedMinutes, 0),
+    breakMinutes: entries.reduce((sum, entry) => sum + entry.breakMinutes, 0),
     unfinished: entries.filter((entry) => entry.clockIn && !entry.clockOut).length,
   };
+}
+
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Minutes on the clock for one day.
+ *
+ * Zero for a day started and never finished. Its end is unknown, and
+ * inventing one would be inventing a fact about somebody's day — this is the
+ * record people are paid against.
+ */
+function clocked(row: { clock_in?: string | null; clock_out?: string | null } | null): number {
+  if (!row?.clock_in || !row.clock_out) return 0;
+
+  return Math.max(
+    0,
+    Math.round(
+      (new Date(row.clock_out).getTime() - new Date(row.clock_in).getTime()) / 60000,
+    ),
+  );
+}
+
+/** Minutes on breaks that have actually ended. See the note at the call site. */
+function breakTotal(
+  row: { breaks?: { started_at: string; ended_at: string | null }[] } | null,
+): number {
+  return (row?.breaks ?? [])
+    .filter((entry) => entry.ended_at)
+    .reduce(
+      (sum, entry) =>
+        sum +
+        Math.max(
+          0,
+          Math.round(
+            (new Date(entry.ended_at as string).getTime() -
+              new Date(entry.started_at).getTime()) /
+              60000,
+          ),
+        ),
+      0,
+    );
+}
+
+/**
+ * PostgREST types an embedded row as an array; it is one row or none.
+ *
+ * Written once because getting it wrong reads as "the join returned nothing"
+ * rather than as a shape mistake, and that is an hour every time.
+ */
+function one<T>(value: T | T[] | null | undefined): T | null {
+  if (Array.isArray(value)) return value[0] ?? null;
+  return value ?? null;
 }

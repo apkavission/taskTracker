@@ -7,6 +7,7 @@ import { Field, FIELD } from "@/components/ui/field";
 import { changePassword } from "@/lib/actions/account";
 import { idleState } from "@/lib/actions/state";
 import { cn } from "@/lib/utils";
+import { useBusyWhile } from "@/components/forms/use-busy-while";
 
 /**
  * A new password, typed twice.
@@ -20,6 +21,7 @@ import { cn } from "@/lib/utils";
  */
 export function PasswordForm() {
   const [state, action, pending] = useActionState(changePassword, idleState);
+  useBusyWhile(pending, "Working");
   const form = useRef<HTMLFormElement>(null);
 
   useEffect(() => {

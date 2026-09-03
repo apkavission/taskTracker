@@ -113,7 +113,18 @@ export function TaskCard({
           )}
 
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-text-subtle">
-            <span>{task.assignee ? task.assignee.full_name : "Unassigned"}</span>
+            {/*
+              Everybody on it, not just the first.
+
+              A task can belong to two people, and naming one of them is how
+              the other stops thinking it is theirs. The title comes with the
+              name because "Rahul" is ambiguous on a team of eight.
+            */}
+            <span title={task.assignees.map((p) => p.designation ? p.full_name + " — " + p.designation : p.full_name).join(", ")}>
+              {task.assignees.length === 0
+                ? "Unassigned"
+                : task.assignees.map((person) => person.full_name).join(", ")}
+            </span>
             {task.due_date && <span>{formatDate(task.due_date)}</span>}
           </div>
         </div>

@@ -8,6 +8,7 @@ import { FIELD } from "@/components/ui/field";
 import { answerTransfer } from "@/lib/actions/transfer";
 import { idleState } from "@/lib/actions/state";
 import { cn } from "@/lib/utils";
+import { useBusyWhile } from "@/components/forms/use-busy-while";
 
 /**
  * Answering work you have been offered.
@@ -33,6 +34,7 @@ export function AnswerTransfer({
   reason: string;
 }) {
   const [state, action, pending] = useActionState(answerTransfer, idleState);
+  useBusyWhile(pending, "Working");
   const [refusing, setRefusing] = useState(false);
   const [note, setNote] = useState("");
 

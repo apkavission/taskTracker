@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import type { TaskStatus } from "@/types/database";
 import { z } from "zod";
 import { requireStaff, requireSession } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
@@ -23,13 +24,33 @@ const moveSchema = z.object({
     "in_progress",
     "in_review",
     "blocked",
+    "needs_changes",
     "done",
     "cancelled",
   ]),
-  blocked_reason: z.string().trim().max(500).optional(),
+  /**
+   * Why it was moved.
+   *
+   * Named `reason` rather than `blocked_reason` because it is no longer only
+   * about blocking: review, blocked and needs-changes all ask, and the answer
+   * is kept on the move itself rather than on the task. Only Blocked also
+   * writes it back to `tasks.blocked_reason`, where the card reads it.
+   */
+  reason: z.string().trim().max(500).optional(),
+  /** Who is picking it up. Absent means the person moving it kept it. */
+  handed_to: z.string().uuid().optional(),
   /** Every task id in the destination column, in the order they now sit. */
   order: z.array(z.string().uuid()).max(500),
 });
+
+/**
+ * The columns that ask a question, and whether the answer is required.
+ *
+ * The same list the dialog draws from, stated again here because this is the
+ * side that has to hold: a request sent without going through the dialog is
+ * still refused.
+ */
+const MUST_EXPLAIN = new Set(["in_review", "blocked", "needs_changes"]);
 
 /**
  * A task lands in a column, at a position.
@@ -52,7 +73,8 @@ export async function moveTask(
   const parsed = moveSchema.safeParse({
     task_id: formData.get("task_id"),
     status: formData.get("status"),
-    blocked_reason: formData.get("blocked_reason") || undefined,
+    reason: formData.get("reason") || undefined,
+    handed_to: formData.get("handed_to") || undefined,
     order: JSON.parse(String(formData.get("order") ?? "[]")),
   });
 
@@ -64,15 +86,33 @@ export async function moveTask(
     };
   }
 
-  if (parsed.data.status === "blocked" && !parsed.data.blocked_reason) {
+  /*
+    A reason on every move that asks for one — the owner's rule.
+
+    Checked here as well as in the dialog because the dialog is a courtesy: a
+    form posted without it, or a stale tab, must be refused rather than leaving
+    a card in Blocked with nothing saying why.
+  */
+  if (MUST_EXPLAIN.has(parsed.data.status) && !parsed.data.reason) {
     return {
       status: "error",
-      message: "Say what is blocking it — nobody can unblock a task that does not say.",
-      fieldErrors: { blocked_reason: "Required when a task is blocked." },
+      message:
+        parsed.data.status === "blocked"
+          ? "Say what is blocking it — nobody can unblock a task that does not say."
+          : "Say why it is moving there. It is what makes the board readable next week.",
+      fieldErrors: { reason: "Required for this column." },
     };
   }
 
   const supabase = await createClient();
+
+  /* Where it was, for the record of the move. Read before the update, because
+     afterwards there is no way to know. */
+  const { data: before } = await supabase
+    .from("tasks")
+    .select("status")
+    .eq("id", parsed.data.task_id)
+    .maybeSingle();
 
   const { error } = await supabase
     .from("tasks")
@@ -80,8 +120,11 @@ export async function moveTask(
       status: parsed.data.status,
       // Cleared when it stops being blocked, so an old reason cannot linger and
       // be read as current the next time it is.
+      /* Cleared when it stops being blocked, so an old reason cannot linger
+         and be read as current the next time it is. The move's own reason is
+         kept on `task_events` regardless of the column. */
       blocked_reason:
-        parsed.data.status === "blocked" ? (parsed.data.blocked_reason ?? null) : null,
+        parsed.data.status === "blocked" ? (parsed.data.reason ?? null) : null,
     })
     .eq("id", parsed.data.task_id);
 
@@ -93,6 +136,23 @@ export async function moveTask(
         ? "You are not on this project, so you cannot move its work. Ask an admin to add you."
         : "Could not move it. Nothing was changed.",
     };
+  }
+
+  /*
+    What just happened, kept.
+
+    Written after the move rather than in a transaction with it: a card that
+    moved but did not get its note is a smaller problem than a move that was
+    refused because the note failed. The note is why; the move is what.
+  */
+  if (parsed.data.reason || parsed.data.handed_to) {
+    await recordMove(supabase, {
+      taskId: parsed.data.task_id,
+      from: before?.status ?? null,
+      to: parsed.data.status,
+      reason: parsed.data.reason ?? null,
+      handedTo: parsed.data.handed_to ?? null,
+    });
   }
 
   // Renumber the destination column. Sequential and cheap.
@@ -172,7 +232,13 @@ const createSchema = z.object({
   project_id: z.string().uuid(),
   title: z.string().trim().min(3, "Give it a title.").max(160, "That title is too long."),
   status: z.enum(["backlog", "todo", "in_progress", "in_review", "blocked", "done"]),
+  /* Only High and Urgent reach the card. Low and Normal are for whoever is
+     planning the work — a board covered in labels saying "normal" tells
+     nobody anything. */
+  priority: z.enum(["low", "normal", "high", "urgent"]),
   is_client_visible: z.boolean(),
+  /** Everybody it is being given to. Empty means the person adding it. */
+  assignees: z.array(z.string().uuid()).max(20),
 });
 
 /**
@@ -193,7 +259,22 @@ export async function createTask(
     project_id: formData.get("project_id"),
     title: formData.get("title"),
     status: formData.get("status") || "todo",
-    is_client_visible: formData.get("is_client_visible") !== "off",
+    /* Absent when the person adding it may not set one — the field is not
+       drawn for them. "normal" is then the honest default: it means nobody
+       said, and nothing is shown on the card either way. */
+    priority: formData.get("priority") || "normal",
+    /*
+      `=== "on"`, not `!== "off"`.
+
+      An unchecked checkbox sends nothing at all, so `get()` returns null —
+      and `null !== "off"` is true. Read the old way, a box the owner asked to
+      be unticked by default would still have filed every task as visible to
+      the client, silently, with the screen showing the opposite.
+    */
+    is_client_visible: formData.get("is_client_visible") === "on",
+    /* A checkbox list, so several. Empty means "mine", which is what the
+       dialog says and the commonest answer. */
+    assignees: formData.getAll("assignees").map(String).filter(Boolean),
   });
 
   if (!parsed.success) {
@@ -206,14 +287,56 @@ export async function createTask(
 
   const supabase = await createClient();
 
-  const { error } = await supabase.from("tasks").insert({
-    project_id: parsed.data.project_id,
-    title: parsed.data.title,
-    status: parsed.data.status,
-    is_client_visible: parsed.data.is_client_visible,
-    created_by: session.staff.id,
-    created_by_type: "team",
-  });
+  const { data: created, error } = await supabase
+    .from("tasks")
+    .insert({
+      project_id: parsed.data.project_id,
+      title: parsed.data.title,
+      status: parsed.data.status,
+      priority: parsed.data.priority,
+      is_client_visible: parsed.data.is_client_visible,
+      created_by: session.staff.id,
+      created_by_type: "team",
+    })
+    /*
+      The id comes back, because the people on it are a second insert.
+
+      Not one call: `task_assignees` is its own table with its own policy —
+      which is what lets a task belong to several people, and what stops a
+      client assigning work.
+    */
+    .select("id")
+    .single();
+
+  if (!error && created) {
+    /*
+      Nobody ticked means it is theirs.
+
+      The alternative — leaving it unassigned — puts a task on a board with
+      nobody's name on it, which is how work goes quiet: everybody assumes
+      somebody else picked it up.
+    */
+    const people =
+      parsed.data.assignees.length > 0 ? parsed.data.assignees : [session.staff.id];
+
+    const { error: assignError } = await supabase.from("task_assignees").insert(
+      people.map((staffId) => ({
+        task_id: created.id,
+        staff_id: staffId,
+        assigned_by: session.staff.id,
+        /* Kept as a name as well, so "who assigned this" still reads
+           correctly after that person has left. */
+        assigned_by_name: session.name,
+      })),
+    );
+
+    if (assignError) {
+      /* The task exists and that was the thing that mattered. Logged rather
+         than returned: telling somebody their task failed when it is sitting
+         on the board would send them to add it again. */
+      console.error("[board] could not assign the new task:", assignError.message);
+    }
+  }
 
   if (error) {
     console.error("[board] create failed:", error.message);
@@ -302,4 +425,73 @@ export async function addComment(
   revalidatePath("/", "layout");
 
   return { status: "success", message: "Posted." };
+}
+
+/* -------------------------------------------------------------------------- */
+
+/**
+ * The record of one move: where it went, who picked it up, and why.
+ *
+ * ---------------------------------------------------------------------------
+ * **Names as well as references.** `moved_by_name` and `handed_to_name` are
+ * written alongside the ids, for the reason every other record in this schema
+ * does it: a board read in six months has to still say who, after somebody has
+ * left and their row is gone.
+ *
+ * **Handing it over reassigns it.** A review asked of Rahul that does not put
+ * the task on Rahul's list is a question nobody was asked. The old assignees
+ * are replaced rather than added to — "who is picking it up" has one answer,
+ * and a task accumulating everybody who ever touched it stops meaning anything.
+ */
+async function recordMove(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  move: {
+    taskId: string;
+    from: TaskStatus | null;
+    to: TaskStatus;
+    reason: string | null;
+    handedTo: string | null;
+  },
+): Promise<void> {
+  const session = await requireSession();
+
+  let handedToName: string | null = null;
+
+  if (move.handedTo) {
+    const { data: person } = await supabase
+      .from("staff")
+      .select("full_name")
+      .eq("id", move.handedTo)
+      .maybeSingle();
+
+    handedToName = person?.full_name ?? null;
+
+    /* Replaced, not added to. See the note above. */
+    await supabase.from("task_assignees").delete().eq("task_id", move.taskId);
+
+    const { error } = await supabase.from("task_assignees").insert({
+      task_id: move.taskId,
+      staff_id: move.handedTo,
+      assigned_by: session.staff?.id ?? null,
+      assigned_by_name: session.name,
+    });
+
+    if (error) console.error("[board] handover failed:", error.message);
+  }
+
+  const { error } = await supabase.from("task_events").insert({
+    task_id: move.taskId,
+    from_status: move.from,
+    to_status: move.to,
+    moved_by: session.staff?.id ?? null,
+    moved_by_name: session.name,
+    handed_to: move.handedTo,
+    handed_to_name: handedToName,
+    reason: move.reason,
+  });
+
+  /* Logged, not returned: the card has already moved and that was the thing
+     that mattered. A missing note is worth knowing about in the logs, not
+     worth telling somebody their drag failed when it did not. */
+  if (error) console.error("[board] could not record the move:", error.message);
 }

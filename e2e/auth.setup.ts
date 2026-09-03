@@ -9,11 +9,24 @@ import { readFileSync } from "node:fs";
  * is a real password in a repository.
  */
 
+/*
+  The portal's copy is looked for under both names it has been cloned as.
+
+  It was `../portal` alone, which is what the folder is called on the machine
+  this was written on. On the second machine every project sits under its
+  GitHub name — `clientPortal` — so the file was simply never found, and the
+  suite failed on an undefined password rather than on a missing file, which
+  reads like a broken sign-in instead of an absent credential.
+*/
 const env: Record<string, string> = {};
-for (const file of [".env.test.local", "../portal/.env.test.local"]) {
+for (const file of [
+  ".env.test.local",
+  "../portal/.env.test.local",
+  "../clientPortal/.env.test.local",
+]) {
   try {
     for (const line of readFileSync(file, "utf8").split("\n")) {
-      const match = /^([A-Z_]+)=(.*)$/.exec(line.trim());
+      const match = /^([A-Z0-9_]+)=(.*)$/.exec(line.trim());
       if (match) env[match[1]] = match[2].replace(/^["']|["']$/g, "");
     }
   } catch {

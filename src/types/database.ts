@@ -45,6 +45,14 @@ export type TaskStatus =
   | "in_progress"
   | "in_review"
   | "blocked"
+  /**
+   * Work that came back wrong.
+   *
+   * Not blocked — nothing is stopping it — and not in review, because it has
+   * been reviewed. Without a column of its own it went back to "in progress"
+   * and the fact that it had already failed once was lost.
+   */
+  | "needs_changes"
   | "done"
   | "cancelled";
 
@@ -96,6 +104,18 @@ export type StaffRow = Timestamps & {
   role: StaffRole;
   /** A key in the master roles list, edited in the company website. */
   role_key: string | null;
+  /**
+   * What this person is *called*, which is not what they may *do*.
+   *
+   * A key in `company.designations`, read through
+   * `portal.designations_master`. Nullable: somebody can work here before
+   * anybody decides on a title, and a blank is better than a wrong one.
+   */
+  designation_key: string | null;
+  /** When they last loaded a page, for the delivery tick. */
+  last_seen_at: string | null;
+  date_of_birth: string | null;
+  joined_on: string | null;
   is_active: boolean;
 
   /* The INTERNAL PANEL's screens. Not this application's. */
@@ -131,6 +151,8 @@ export type ClientUserRow = Timestamps & {
   is_active: boolean;
   invited_at: string;
   accepted_at: string | null;
+  /** When they last loaded a page, for the delivery tick in chat. */
+  last_seen_at: string | null;
 }
 
 export type ClientProjectRow = Timestamps & {
@@ -165,6 +187,9 @@ export type ClientProjectRow = Timestamps & {
      has been paid is the sum of `payments` and is never a column here. */
   discount_amount: number;
   estimated_weeks: number | null;
+
+  /** Which of the company's services this project is, as slugs. */
+  service_keys: string[];
 
   /* Changes, and delivery. Added by 20260830000018_changes_and_conversation.sql.
      `scope_delivered_at` is set by a trigger when every person on the project has
@@ -298,6 +323,11 @@ export type ClientRequestRow = Timestamps & {
   is_urgent: boolean;
   urgency_reason: string | null;
 
+  /** What the change was priced at. Null is "not priced", zero is "free". */
+  quoted_amount: number | null;
+  /** Ad-hoc fields for this one request, as a flat object. */
+  extra: Json;
+
   /* Approval — the moment somebody decided this becomes work. No developer sees
      a request at all until it is set; the policy, not a screen, enforces that. */
   approved_at: string | null;
@@ -368,6 +398,25 @@ export type DayPart = "full" | "first_half" | "second_half";
 
 /** inside | borderline | unchecked — see 20260830000015_workplace_and_attendance.sql. */
 export type FenceVerdictKey = "inside" | "borderline" | "unchecked";
+
+/**
+ * One break inside a day.
+ *
+ * Any number per day, at most one open at a time — a partial unique index
+ * enforces the second half, because two overlapping breaks would subtract the
+ * same minutes twice from somebody's pay.
+ *
+ * `ended_at` is nullable because being on a break right now is a real state,
+ * not a half-written row.
+ */
+export type AttendanceBreakRow = {
+  id: string;
+  attendance_id: string;
+  started_at: string;
+  ended_at: string | null;
+  note: string | null;
+  created_at: string;
+};
 
 export type AttendanceRow = Timestamps & {
   id: string;
@@ -510,6 +559,189 @@ export type RolesMasterRow = {
   is_staff: boolean;
   is_active: boolean;
   sort_order: number;
+  /** Screens the role reaches in the client portal. Not read here — the
+      tracker's own menu turns on `is_owner` — but present because the view
+      carries it and conformance compares the two. */
+  portal_menu: string[] | null;
+};
+
+
+/* ---------------------------------------------------------------------------
+   Chat and notifications.
+
+   Three kinds of conversation in one table, because a message does not care
+   which it is: it belongs to a thread and is read by that thread's members.
+   Three tables would mean three sets of policies saying the same thing
+   slightly differently, which is how one of them ends up wrong.
+   ------------------------------------------------------------------------ */
+
+export type ConversationKind = "direct" | "group" | "project";
+
+export type ConversationRow = Timestamps & {
+  id: string;
+  kind: ConversationKind;
+  /** Only for `project` threads, and required for them. */
+  project_id: string | null;
+  /** Groups are named; a direct thread is named by who is in it. */
+  title: string | null;
+  created_by: string | null;
+};
+
+export type ConversationMemberRow = {
+  id: string;
+  conversation_id: string;
+  /** Exactly one of these two is set — the check constraint enforces it. */
+  staff_id: string | null;
+  client_user_id: string | null;
+  last_read_at: string | null;
+  joined_at: string;
+};
+
+export type ChatMessageRow = {
+  id: string;
+  conversation_id: string;
+  author_staff_id: string | null;
+  author_client_user_id: string | null;
+  /**
+   * The author's name as it was when they wrote it.
+   *
+   * Denormalised on purpose: a reply has to still say who said it after that
+   * person has left and their row is gone. A join would return null.
+   */
+  author_name: string;
+  /** May be empty — but only on a message that carries an attachment. */
+  body: string;
+  created_at: string;
+
+  /** What this replies to. Null for most messages. */
+  reply_to_id: string | null;
+  /** Set when the text was changed. Never hidden — the thread says so. */
+  edited_at: string | null;
+  /** Deleted for everybody. The row stays, blanked, so the thread keeps its shape. */
+  deleted_at: string | null;
+  pinned_at: string | null;
+  pinned_by: string | null;
+
+  /* Set when an ADMIN took it down rather than the author deleting it. Shown
+     differently on purpose: reading one as the other is the confusion the
+     separate admin door exists to prevent. */
+  removed_by: string | null;
+  removed_by_name: string | null;
+  removed_reason: string | null;
+};
+
+/**
+ * Offer letters, salary slips, invoices and contracts.
+ *
+ * One row type because they are one noun: a piece of paper belonging to
+ * somebody, issued on a date, sometimes carrying an amount, sometimes needing
+ * signing. What differs between them is who may see one, and that is decided by
+ * the owner columns rather than by the kind.
+ */
+/**
+ * A kind of document, as a row rather than as an enum.
+ *
+ * The owner's rule: nothing that a person might want to add next month belongs
+ * in the schema. Adding an experience letter or a purchase order is an admin
+ * writing a row, not a migration — and the rules for each kind travel with it,
+ * so a new one enforces its own requirements the moment it exists.
+ */
+export type DocumentTypeRow = {
+  key: string;
+  label: string;
+  /** 'staff', 'client' or 'both' — who a document of this kind belongs to. */
+  belongs_to: string;
+  needs_period: boolean;
+  needs_amount: boolean;
+  signs_by_default: boolean;
+  sort_order: number;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type DocumentRow = {
+  id: string;
+  /**
+   * A key in `document_types`.
+   *
+   * Never compared to a literal in a page: the label and the rules both come
+   * from that row, so a kind added next month needs no code.
+   */
+  kind_key: string;
+  title: string;
+  /** Exactly one of these two. A staff document, or a client's. */
+  staff_id: string | null;
+  client_id: string | null;
+  project_id: string | null;
+  /** The payment this evidences — how a salary slip points at its proof. */
+  payment_id: string | null;
+  amount: string | null;
+  /** What month a salary slip covers. Null for everything else. */
+  period_start: string | null;
+  period_end: string | null;
+  issued_on: string;
+  storage_key: string | null;
+  filename: string | null;
+  mime_type: string | null;
+  /** Waiting on signatures. Whether it *is* signed is counted, not stored. */
+  needs_signature: boolean;
+  note: string | null;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type DocumentSignatureRow = {
+  id: string;
+  document_id: string;
+  /** 'company' is Apka Vission signing; 'client' is the other side. */
+  party: "company" | "client";
+  staff_id: string | null;
+  client_user_id: string | null;
+  /**
+   * The name as typed.
+   *
+   * Kept even though the signer is referenced above — same reason a chat
+   * message carries its author's name. This is a record of something somebody
+   * did, and it must still say who once their row is gone.
+   */
+  signed_name: string;
+  signature_image: string | null;
+  signed_at: string;
+};
+
+export type ChatAttachmentRow = {
+  id: string;
+  message_id: string;
+  filename: string;
+  /**
+   * Where it sits in the private bucket.
+   *
+   * Read on the server only. It never reaches a browser: the thread links to
+   * `/api/chat-files/[id]`, which asks the database whether this person is in
+   * the conversation before signing a URL that lasts a minute.
+   */
+  storage_key: string;
+  mime_type: string | null;
+  size_bytes: number | null;
+  /** Pixel size, so the thread can hold the space before the picture lands. */
+  width: number | null;
+  height: number | null;
+  created_at: string;
+};
+
+export type NotificationRow = {
+  id: string;
+  staff_id: string | null;
+  client_user_id: string | null;
+  kind: string;
+  title: string;
+  body: string | null;
+  /** Relative — the tracker and the portal are two addresses. */
+  link: string | null;
+  read_at: string | null;
+  created_at: string;
 };
 
 /** A table as Supabase's client wants it: what comes out, goes in, and changes. */
@@ -534,6 +766,42 @@ export type Database = {
       approvals: Table<ApprovalRow, "project_id" | "title">;
       tasks: Table<TaskRow, "project_id" | "title">;
       task_comments: Table<TaskCommentRow, "task_id" | "body">;
+      task_assignees: Table<
+        {
+          task_id: string;
+          staff_id: string;
+          assigned_by: string | null;
+          /** Kept as a name too, so the admin view reads correctly after
+              somebody leaves. */
+          assigned_by_name: string | null;
+          assigned_at: string;
+        },
+        "task_id" | "staff_id"
+      >;
+
+      /**
+       * How a task got where it is.
+       *
+       * The board's memory: without it, "why is this blocked" has no answer a
+       * week later. Insert-only — a record of what happened that can be edited
+       * afterwards is not a record of what happened.
+       */
+      task_events: Table<
+        {
+          id: string;
+          task_id: string;
+          from_status: TaskStatus | null;
+          to_status: TaskStatus;
+          moved_by: string | null;
+          moved_by_name: string;
+          handed_to: string | null;
+          handed_to_name: string | null;
+          reason: string | null;
+          created_at: string;
+        },
+        "task_id" | "to_status" | "moved_by_name"
+      >;
+
       task_transfers: Table<TaskTransferRow, "task_id" | "from_staff_id" | "to_staff_id" | "reason">;
       request_messages: Table<RequestMessageRow, "request_id" | "author_name" | "body">;
       project_messages: Table<ProjectMessageRow, "project_id" | "author_name" | "body">;
@@ -541,9 +809,57 @@ export type Database = {
       project_files: Table<ProjectFileRow, "project_id" | "filename" | "storage_key">;
       activity_log: Table<ActivityLogRow, "project_id" | "action" | "entity" | "summary">;
       roles_master: Table<RolesMasterRow, "key" | "label">;
+      /**
+       * What people are called, read-only, from company.designations.
+       *
+       * A view with `security_invoker = false`, the same shape as roles_master:
+       * the tracker reads the list without needing a grant on `company`.
+       */
+      designations_master: Table<
+        {
+          key: string;
+          label: string;
+          family: string;
+          sort_order: number;
+          is_active: boolean;
+        },
+        "key" | "label"
+      >;
       leave_types_master: Table<LeaveTypeRow, "key" | "label">;
       staff_workplace: Table<StaffWorkplaceRow, "staff_id">;
       attendance: Table<AttendanceRow, "staff_id">;
+      attendance_breaks: Table<AttendanceBreakRow, "attendance_id">;
+      conversations: Table<ConversationRow>;
+      conversation_members: Table<ConversationMemberRow, "conversation_id">;
+      chat_messages: Table<ChatMessageRow, "conversation_id" | "author_name" | "body">;
+      chat_attachments: Table<ChatAttachmentRow, "message_id" | "filename" | "storage_key">;
+      chat_message_reactions: Table<
+        {
+          id: string;
+          message_id: string;
+          staff_id: string | null;
+          client_user_id: string | null;
+          emoji: string;
+          created_at: string;
+        },
+        "message_id" | "emoji"
+      >;
+      chat_message_stars: Table<
+        {
+          message_id: string;
+          staff_id: string | null;
+          client_user_id: string | null;
+          created_at: string;
+        },
+        "message_id"
+      >;
+      document_types: Table<DocumentTypeRow, "key" | "label">;
+      documents: Table<DocumentRow, "kind_key" | "title">;
+      document_signatures: Table<
+        DocumentSignatureRow,
+        "document_id" | "party" | "signed_name"
+      >;
+      notifications: Table<NotificationRow, "kind" | "title">;
       work_logs: Table<WorkLogRow, "staff_id" | "project_id" | "minutes" | "summary">;
       holidays: Table<HolidayRow, "on_date" | "name">;
       /* `kind` is no longer required: the master key in `kind_key` supersedes it,
@@ -554,7 +870,84 @@ export type Database = {
       time_entries: Table<TimeEntryRow, "task_id" | "staff_id" | "minutes">;
     };
     Views: Record<never, never>;
-    Functions: Record<never, never>;
+    Functions: {
+      /**
+       * A message and its attachments, written together.
+       *
+       * One call because a picture sent without a caption is an empty message,
+       * which the deferred check allows only when an attachment lands in the
+       * same transaction — and two `.insert()` calls are two transactions.
+       *
+       * It is not `security definer`: every policy still applies, including
+       * the one that refuses a conversation you are not in.
+       */
+      /**
+       * The one-to-one thread with somebody, opened if it does not exist.
+       *
+       * One call because find-then-create races, and the moment it races is
+       * exactly when several people congratulate the same person within the
+       * same minute. Two threads with one person split the conversation in
+       * half and neither of them looks wrong.
+       */
+      /** Marks the caller as having been here, for the delivery tick. */
+      seen: { Args: Record<string, never>; Returns: undefined };
+
+      /**
+       * Both ticks for a whole thread, in one call.
+       *
+       * Per message rather than per call, because a thread of two hundred
+       * would otherwise be four hundred round trips to draw one column.
+       */
+      thread_receipts: {
+        Args: { p_conversation_id: string };
+        Returns: { message_id: string; delivered: boolean; read: boolean }[];
+      };
+
+      /** Refuses once the other side has read it — see the migration. */
+      edit_chat_message: {
+        Args: { p_message_id: string; p_body: string };
+        Returns: undefined;
+      };
+
+      /** Also refuses once read. Blanks the row rather than removing it. */
+      delete_chat_message: {
+        Args: { p_message_id: string };
+        Returns: undefined;
+      };
+
+      /** An admin taking down a message the ordinary rules protect. */
+      admin_remove_chat_message: {
+        Args: { p_message_id: string; p_reason: string };
+        Returns: undefined;
+      };
+
+      /** Who has read a message, and when. For the info panel. */
+      message_read_by: {
+        Args: { p_message_id: string };
+        Returns: { person: string; read_at: string | null; has_read: boolean }[];
+      };
+
+      direct_conversation: {
+        Args: { p_other_staff_id: string };
+        Returns: string;
+      };
+      send_chat_message: {
+        Args: {
+          p_conversation_id: string;
+          p_body: string;
+          p_attachments: {
+            filename: string;
+            storage_key: string;
+            mime_type: string | null;
+            size_bytes: number;
+            width: number | null;
+            height: number | null;
+          }[];
+          p_reply_to_id: string | null;
+        };
+        Returns: string;
+      };
+    };
     Enums: {
       project_stage: ProjectStage;
       phase_status: PhaseStatus;

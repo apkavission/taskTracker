@@ -8,6 +8,7 @@ import { FIELD } from "@/components/ui/field";
 import { decideLeave } from "@/lib/actions/leave";
 import { idleState } from "@/lib/actions/state";
 import { cn } from "@/lib/utils";
+import { useBusyWhile } from "@/components/forms/use-busy-while";
 
 /**
  * Answering somebody's leave.
@@ -30,6 +31,7 @@ export function DecideLeave({
   person: string;
 }) {
   const [state, action, pending] = useActionState(decideLeave, idleState);
+  useBusyWhile(pending, "Working");
   const [declining, setDeclining] = useState(false);
   const [note, setNote] = useState("");
 

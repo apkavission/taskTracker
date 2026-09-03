@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
+import { BrandSpinner } from "@/components/brand/brand-loader";
 import {
   DndContext,
   DragOverlay,
@@ -22,7 +23,7 @@ import { moveTask } from "@/lib/actions/board";
 import { BOARD_COLUMNS, TASK_STATUS_LABEL } from "@/lib/labels";
 import { cn } from "@/lib/utils";
 import type { TaskStatus } from "@/types/database";
-import { BlockedReasonDialog } from "@/components/board/blocked-reason-dialog";
+import { asks, MoveDialog, type TeamMember } from "@/components/board/move-dialog";
 import { Column } from "@/components/board/column";
 import { TaskCard } from "@/components/board/task-card";
 
@@ -35,7 +36,10 @@ export interface BoardTask {
   blocked_reason: string | null;
   due_date: string | null;
   estimate_hours: number | null;
+  /** The first person on it. Superseded by `assignees`; kept for ordering. */
   assignee: { id: string; full_name: string } | null;
+  /** Everybody it is assigned to, with what each of them is called. */
+  assignees: { id: string; full_name: string; designation: string | null }[];
 }
 
 /**
@@ -71,18 +75,27 @@ export function Board({
   tasks: BoardTask[];
   canWork: boolean;
   canAssign: boolean;
-  team: { id: string; full_name: string }[];
+  /* Name and title together — a name alone is ambiguous on a team of eight. */
+  team: TeamMember[];
 }) {
   const [tasks, setTasks] = useState(initial);
   const [seed, setSeed] = useState(initial);
   const [dragging, setDragging] = useState<BoardTask | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [pendingBlock, setPendingBlock] = useState<{
+  /*
+    A drop that is waiting on an answer.
+
+    The card is already sitting in the new column — that is what makes the board
+    feel immediate — and `previous` is how it gets put back if the question is
+    cancelled.
+  */
+  const [pendingMove, setPendingMove] = useState<{
     task: BoardTask;
+    to: TaskStatus;
     order: string[];
     previous: BoardTask[];
   } | null>(null);
-  const [, startTransition] = useTransition();
+  const [saving, startTransition] = useTransition();
 
   /*
     The server is the source of truth; a revalidate re-seeds the board.
@@ -126,12 +139,18 @@ export function Board({
     return BOARD_COLUMNS.includes(id as TaskStatus) ? (id as TaskStatus) : null;
   }
 
-  function commit(taskId: string, status: TaskStatus, order: string[], reason?: string) {
+  function commit(
+    taskId: string,
+    status: TaskStatus,
+    order: string[],
+    answer?: { reason: string; handedTo: string | null },
+  ) {
     const form = new FormData();
     form.set("task_id", taskId);
     form.set("status", status);
     form.set("order", JSON.stringify(order));
-    if (reason) form.set("blocked_reason", reason);
+    if (answer?.reason) form.set("reason", answer.reason);
+    if (answer?.handedTo) form.set("handed_to", answer.handedTo);
 
     startTransition(async () => {
       const result = await moveTask({ status: "idle" }, form);
@@ -189,10 +208,19 @@ export function Board({
     next = tasks.map((task) => (task.id === moved.id ? { ...task, status: to } : task));
     next = orderWithin(next, to, order);
 
-    if (to === "blocked") {
-      // Ask before committing, and remember how to put it back.
+    /*
+      Some columns ask a question before the move is committed.
+
+      In review, Blocked and Needs changes all want to know who is picking it up
+      and why; Done asks nothing, because finishing something is not a thing
+      anybody should have to justify at the moment they finish it.
+
+      Asked at the drop rather than after a refusal: the alternative is the move
+      failing a second later, by which time the person has moved on.
+    */
+    if (asks(to)) {
       setTasks(next);
-      setPendingBlock({ task: moved, order, previous });
+      setPendingMove({ task: moved, to, order, previous });
       return;
     }
 
@@ -202,6 +230,19 @@ export function Board({
 
   return (
     <>
+      {/*
+        The move is optimistic — the card is already where it was dropped — so
+        this is not a wait, it is a receipt. Small and out of the way, because
+        interrupting a drag with a spinner would undo the point of moving the
+        card immediately.
+      */}
+      {saving && (
+        <p className="mb-3 flex items-center gap-2 text-xs text-text-subtle">
+          <BrandSpinner className="size-3" />
+          Saving the move
+        </p>
+      )}
+
       {error && (
         <p
           role="alert"
@@ -239,7 +280,10 @@ export function Board({
         <div
           className={cn(
             "grid gap-4",
-            "sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5",
+            /* Six columns since "Changes" arrived. At five the last one
+               wrapped onto its own row on a wide screen, which reads as a
+               separate thing rather than the end of the same board. */
+            "sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6",
           )}
         >
           {BOARD_COLUMNS.map((status) => {
@@ -275,16 +319,21 @@ export function Board({
         </DragOverlay>
       </DndContext>
 
-      {pendingBlock && (
-        <BlockedReasonDialog
-          title={pendingBlock.task.title}
+      {pendingMove && (
+        <MoveDialog
+          title={pendingMove.task.title}
+          to={pendingMove.to}
+          /* Everybody else on the project. You are already the default answer
+             — "I am keeping it" — so listing yourself again is a choice with
+             two identical outcomes. */
+          team={team.filter((person) => person.id !== pendingMove.task.assignee?.id)}
           onCancel={() => {
-            setTasks(pendingBlock.previous);
-            setPendingBlock(null);
+            setTasks(pendingMove.previous);
+            setPendingMove(null);
           }}
-          onConfirm={(reason) => {
-            commit(pendingBlock.task.id, "blocked", pendingBlock.order, reason);
-            setPendingBlock(null);
+          onConfirm={(answer) => {
+            commit(pendingMove.task.id, pendingMove.to, pendingMove.order, answer);
+            setPendingMove(null);
           }}
         />
       )}

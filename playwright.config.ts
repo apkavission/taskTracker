@@ -53,16 +53,21 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"], storageState: "e2e/.auth/admin.json" },
       /* The board, and the screens that are about authority over other people.
          Two files, one signed-in state. */
-      testMatch: /(admin|admin-screens)\.spec\.ts/,
+      testMatch: /(admin|admin-screens|attendance-location)\.spec\.ts/,
     },
     {
       name: "employee",
       dependencies: ["setup"],
       use: { ...devices["Desktop Chrome"], storageState: "e2e/.auth/employee.json" },
-      /* The developer's own screens: the board, the day, and leave. Grouped
-         because they share one signed-in state, not because they are one
-         subject. */
-      testMatch: /(employee|day|leave)\.spec\.ts/,
+      /* The developer's own screens: the board, the day, leave, and chat.
+         Grouped because they share one signed-in state, not because they are
+         one subject.
+
+         `chat` is here because the developer is the one who gets told. The
+         two-person test in it opens its own contexts for both sides — a spec
+         that only ever runs as one person cannot tell "they were notified"
+         from "I was notified", which is the whole assertion. */
+      testMatch: /(employee|day|leave|chat|documents|board-moves)\.spec\.ts/,
     },
     {
       name: "client",
@@ -76,6 +81,12 @@ export default defineConfig({
       dependencies: ["setup"],
       use: { ...devices["Pixel 7"], storageState: "e2e/.auth/client.json" },
       testMatch: /client\.spec\.ts/,
+    },
+    {
+      name: "responsive",
+      dependencies: ["setup"],
+      use: { ...devices["Desktop Chrome"], storageState: "e2e/.auth/admin.json" },
+      testMatch: /responsive\.spec\.ts/,
     },
   ],
 

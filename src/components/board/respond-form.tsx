@@ -7,6 +7,7 @@ import { Field, FIELD } from "@/components/ui/field";
 import { respondToApproval } from "@/lib/actions/requests";
 import { idleState } from "@/lib/actions/state";
 import { cn } from "@/lib/utils";
+import { useBusyWhile } from "@/components/forms/use-busy-while";
 
 /**
  * Approve, or ask for changes.
@@ -21,6 +22,7 @@ import { cn } from "@/lib/utils";
  */
 export function RespondForm({ approvalId }: { approvalId: string }) {
   const [state, action, pending] = useActionState(respondToApproval, idleState);
+  useBusyWhile(pending, "Working");
   const [asking, setAsking] = useState(false);
 
   if (state.status === "success") {

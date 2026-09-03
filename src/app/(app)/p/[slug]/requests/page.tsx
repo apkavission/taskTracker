@@ -6,6 +6,8 @@ import { AskForm } from "@/components/board/ask-form";
 import { AnswerForm } from "@/components/board/answer-form";
 import { RoleNote } from "@/components/role-note";
 import { REQUEST_STATUS_LABEL, REQUEST_TONE } from "@/lib/labels";
+import { Pagination } from "@/components/ui/pagination";
+import { PAGE_SIZE, requestedPage, resolve, type Query } from "@/lib/pagination";
 import { requireSession } from "@/lib/auth/session";
 import { getDelivery } from "@/lib/queries/requests";
 import { getBoard, getRequests } from "@/lib/queries/work";
@@ -13,7 +15,10 @@ import { formatDate } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Requests" };
 
-type Props = { params: Promise<{ slug: string }> };
+type Props = {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<Query>;
+};
 
 /**
  * Asking, and answering — the other half of the board's rule.
@@ -32,9 +37,10 @@ type Props = { params: Promise<{ slug: string }> };
  *   oldest unanswered request is the one doing the damage — that client has been
  *   waiting longest and has heard nothing.
  */
-export default async function RequestsPage({ params }: Props) {
+export default async function RequestsPage({ params, searchParams }: Props) {
   const session = await requireSession();
   const { slug } = await params;
+  const query = await searchParams;
 
   const board = await getBoard(slug, session);
   if (!board) notFound();
@@ -68,6 +74,20 @@ export default async function RequestsPage({ params }: Props) {
   );
   const answered = requests.filter(
     (request) => request.status !== "submitted" && request.status !== "under_review",
+  );
+
+  /*
+    The answered list pages; the open one does not.
+
+    Open requests are the work — a client waiting for an answer must not be on
+    page two, and there are never many at once by definition. Answered ones are
+    the archive, and that grows for the life of the project.
+  */
+  const request = requestedPage(query, PAGE_SIZE);
+  const pagedAnswered = resolve(
+    answered.slice(request.from, request.to + 1),
+    answered.length,
+    request,
   );
 
   return (
@@ -195,7 +215,7 @@ export default async function RequestsPage({ params }: Props) {
           <h2 className="text-base font-semibold">Answered</h2>
 
           <ul className="mt-4 space-y-3">
-            {answered.map((request) => (
+            {pagedAnswered.rows.map((request) => (
               <li key={request.id} className="rounded-xl border border-border bg-surface p-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <span className="font-medium">{request.title}</span>
@@ -244,6 +264,13 @@ export default async function RequestsPage({ params }: Props) {
               </li>
             ))}
           </ul>
+
+          <Pagination
+            paged={pagedAnswered}
+            pathname={`/p/${slug}/requests`}
+            query={query}
+            className="mt-6"
+          />
         </section>
       )}
     </div>

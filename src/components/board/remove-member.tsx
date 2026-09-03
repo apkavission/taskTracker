@@ -5,6 +5,7 @@ import { BrandSpinner } from "@/components/brand/brand-loader";
 import { Button } from "@/components/ui/button";
 import { removeProjectMember } from "@/lib/actions/requests";
 import { idleState } from "@/lib/actions/state";
+import { useBusyWhile } from "@/components/forms/use-busy-while";
 
 /**
  * Take somebody off a project.
@@ -24,6 +25,7 @@ export function RemoveMember({
   name: string;
 }) {
   const [state, action, pending] = useActionState(removeProjectMember, idleState);
+  useBusyWhile(pending, "Removing project member");
   const [asking, setAsking] = useState(false);
 
   if (!asking) {

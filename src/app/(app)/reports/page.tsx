@@ -1,4 +1,8 @@
 import type { Metadata } from "next";
+import { Pagination } from "@/components/ui/pagination";
+import { requestedPage, resolve } from "@/lib/pagination";
+import { AttendanceTable } from "@/components/reports/attendance-table";
+import { countUnfenced, getAttendance } from "@/lib/queries/attendance";
 import { AlertTriangle, MapPin } from "lucide-react";
 import { OwnerTag, RoleNote } from "@/components/role-note";
 import { activeTab, RangeLinks, Tabs, type TabDefinition } from "@/components/ui/tabs";
@@ -28,10 +32,15 @@ export const metadata: Metadata = { title: "Reports" };
 export default async function ReportsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string; range?: string }>;
+  /* Widened to carry the page as well. The tab and the range are still the
+     two that mean something here; `page` rides along so a link to page two of
+     a range is a link to page two of that range. */
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const session = await requireMenu("reports");
-  const { tab: wanted, range: wantedRange } = await searchParams;
+  const query = await searchParams;
+  const wanted = typeof query.tab === "string" ? query.tab : undefined;
+  const wantedRange = typeof query.range === "string" ? query.range : undefined;
 
   const range: HistoryRange =
     HISTORY_RANGES.find((entry) => entry.key === wantedRange)?.key ?? HISTORY_RANGES[0].key;
@@ -48,6 +57,26 @@ export default async function ReportsPage({
   const tab = activeTab(tabs, wanted);
 
   const report = tab.key === "leave" ? null : await getReport(from, to);
+
+  /*
+    The days themselves, with where each clock-in happened.
+
+    The summary above counts "3 borderline"; this is the three. All of it was
+    already being recorded — coordinates, distance, verdict — and reached no
+    screen, so the one question the fence exists to answer could not be asked.
+  */
+  /*
+    A page of days. This is the fastest-growing list here — a row per person
+    per day — so it pages rather than drawing a year at once.
+  */
+  const request = requestedPage(query);
+
+  const [attendance, fences] =
+    tab.key === "attendance"
+      ? await Promise.all([getAttendance(from, to, request), countUnfenced()])
+      : [{ rows: [], total: 0 }, { without: 0, total: 0 }];
+
+  const paged = resolve(attendance.rows, attendance.total, request);
   const pending = tab.key === "leave" ? await getPendingLeave() : [];
 
   return (
@@ -163,6 +192,25 @@ export default async function ReportsPage({
             &ldquo;Not checked&rdquo; means no work address has been set for that person
             — clocking in is recorded, honestly, as unchecked rather than as a pass.
           </p>
+
+          {/*
+            Said once, at the top, rather than as a repeated word in a column.
+
+            A screen full of "no workplace set" reads as broken software. It is
+            a setting nobody has filled in, and naming the number makes it a
+            job rather than a fault.
+          */}
+          {fences.without > 0 && (
+            <p className="mt-4 rounded-lg border border-warning/40 bg-warning-soft px-3.5 py-3 text-sm">
+              {fences.without} of {fences.total} people have no work address set,
+              so nothing can be checked for them. It is set on their account in
+              the company admin, under Users.
+            </p>
+          )}
+
+          <h2 className="mt-8 text-base font-semibold">Every day, and where</h2>
+          <AttendanceTable days={attendance.rows} />
+          <Pagination paged={paged} pathname="/reports" query={query} className="mt-4" />
         </section>
       )}
 

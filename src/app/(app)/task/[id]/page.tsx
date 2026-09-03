@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { TaskHistory } from "@/components/board/task-history";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Lock } from "lucide-react";
@@ -45,7 +46,7 @@ export default async function TaskPage({ params }: Props) {
   const detail = await getTask(id);
   if (!detail) notFound();
 
-  const { task, project, comments, transfers, time } = detail;
+  const { task, project, comments, transfers, time, history, assignees } = detail;
   const isClient = session.kind === "client";
   const isAdmin = session.kind === "admin";
 
@@ -101,7 +102,28 @@ export default async function TaskPage({ params }: Props) {
       )}
 
       <dl className="mt-8 grid grid-cols-2 gap-4 rounded-2xl border border-border bg-surface p-5 text-sm sm:grid-cols-4">
-        <Fact label="Assigned to" value={task.assignee?.full_name ?? "Nobody"} />
+        {/*
+          Everybody on it, and who gave it to them.
+
+          A task can belong to two people, so naming one of them is how the
+          other stops thinking it is theirs. "by X" is the owner's
+          question — who assigned this — answered where somebody is already
+          looking at the task rather than on a report.
+        */}
+        <Fact
+          label="Assigned to"
+          value={
+            assignees.length === 0
+              ? "Nobody"
+              : assignees
+                  .map((person) =>
+                    person.assignedBy
+                      ? `${person.name} (by ${person.assignedBy})`
+                      : person.name,
+                  )
+                  .join(", ")
+          }
+        />
         <Fact label="Due" value={task.due_date ? formatDate(task.due_date) : "Not set"} />
         {/*
           Hours are ours. On a fixed-price job a client who can see them ends up
@@ -168,6 +190,15 @@ export default async function TaskPage({ params }: Props) {
         later — it is the answer to "why is this still with you", written at the
         moment somebody knew it.
       */}
+      {/*
+        Every move, with the reason given at the time.
+
+        Staff only. A client seeing "moved to Needs changes — validation is
+        missing on the phone field" is being shown the inside of how the work
+        is going, which is not what they agreed to buy.
+      */}
+      {!isClient && <TaskHistory events={history} />}
+
       {!isClient && transfers.some((entry) => entry.status !== "pending") && (
         <section className="mt-6">
           <h2 className="text-sm font-semibold text-text-muted">Handovers</h2>

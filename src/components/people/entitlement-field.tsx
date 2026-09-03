@@ -6,6 +6,7 @@ import { FIELD } from "@/components/ui/field";
 import { saveEntitlement } from "@/lib/actions/people";
 import { idleState } from "@/lib/actions/state";
 import { cn } from "@/lib/utils";
+import { useBusyWhile } from "@/components/forms/use-busy-while";
 
 /**
  * One person's allowance of one kind of leave, for one year.
@@ -36,6 +37,7 @@ export function EntitlementField({
   taken: number;
 }) {
   const [state, action, pending] = useActionState(saveEntitlement, idleState);
+  useBusyWhile(pending, "Saving entitlement");
 
   return (
     <form action={action} className="flex items-center gap-2">

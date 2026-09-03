@@ -7,6 +7,7 @@ import { Field, FIELD } from "@/components/ui/field";
 import { answerRequest, convertRequest } from "@/lib/actions/requests";
 import { idleState, type ActionState } from "@/lib/actions/state";
 import { cn } from "@/lib/utils";
+import { useBusyWhile } from "@/components/forms/use-busy-while";
 
 /**
  * The team answers one request: build it, or reply without building it.
@@ -65,6 +66,7 @@ function BuildForm({
   onCancel: () => void;
 }) {
   const [state, action, pending] = useActionState(convertRequest, idleState);
+  useBusyWhile(pending, "Working");
 
   return (
     <form action={action} className="mt-5 space-y-4 border-t border-border pt-5">
@@ -113,6 +115,7 @@ function BuildForm({
 
 function ReplyForm({ requestId, onCancel }: { requestId: string; onCancel: () => void }) {
   const [state, action, pending] = useActionState(answerRequest, idleState);
+  useBusyWhile(pending, "Working");
 
   return (
     <form action={action} className="mt-5 space-y-4 border-t border-border pt-5">

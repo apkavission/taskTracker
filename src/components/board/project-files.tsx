@@ -8,6 +8,7 @@ import { Field, FIELD } from "@/components/ui/field";
 import { attachFile } from "@/lib/actions/files";
 import { idleState } from "@/lib/actions/state";
 import { cn, formatDate } from "@/lib/utils";
+import { useBusyWhile } from "@/components/forms/use-busy-while";
 
 export interface ProjectFile {
   id: string;
@@ -48,6 +49,7 @@ export function ProjectFiles({
   canAttach: boolean;
 }) {
   const [state, action, pending] = useActionState(attachFile, idleState);
+  useBusyWhile(pending, "Working");
   const form = useRef<HTMLFormElement>(null);
   const [open, setOpen] = useState(false);
 

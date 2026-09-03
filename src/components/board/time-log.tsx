@@ -4,11 +4,13 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { Clock3, X } from "lucide-react";
 import { BrandSpinner } from "@/components/brand/brand-loader";
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Field, FIELD } from "@/components/ui/field";
 import { logTime, removeTimeEntry } from "@/lib/actions/time";
 import { idleState } from "@/lib/actions/state";
 import { asHours } from "@/lib/hours";
 import { cn, formatDate } from "@/lib/utils";
+import { useBusyWhile } from "@/components/forms/use-busy-while";
 
 export interface TimeEntry {
   id: string;
@@ -46,6 +48,7 @@ export function TimeLog({
   today: string;
 }) {
   const [state, action, pending] = useActionState(logTime, idleState);
+  useBusyWhile(pending, "Working");
   const form = useRef<HTMLFormElement>(null);
   const [open, setOpen] = useState(false);
 
@@ -186,12 +189,32 @@ export function TimeLog({
 
 function RemoveEntry({ entryId }: { entryId: string }) {
   const [state, action, pending] = useActionState(removeTimeEntry, idleState);
+  useBusyWhile(pending, "Removing time entry");
+  const form = useRef<HTMLFormElement>(null);
+  const confirm = useConfirm();
 
   return (
-    <form action={action}>
+    <form action={action} ref={form}>
       <input type="hidden" name="entry_id" value={entryId} />
+      {/*
+        Asked before it happens.
+
+        Recorded time is what somebody is paid against and what a project is
+        measured by. Losing an entry to a mis-click means retyping a number
+        that was already a careful guess — and the second guess is worse than
+        the first, because the work is further away.
+      */}
       <button
-        type="submit"
+        type="button"
+        onClick={async () => {
+          const yes = await confirm({
+            title: "Remove this entry?",
+            body: "The time comes off this task and cannot be brought back. You would have to type it again.",
+            confirmLabel: "Remove it",
+            tone: "danger",
+          });
+          if (yes) form.current?.requestSubmit();
+        }}
         disabled={pending}
         aria-label="Remove this entry"
         className="rounded p-1 text-text-subtle transition-colors hover:bg-surface-2 hover:text-danger disabled:opacity-50"

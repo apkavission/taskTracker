@@ -1,12 +1,17 @@
 import Link from "next/link";
-import { Bell } from "lucide-react";
+import { Inbox } from "lucide-react";
 import { BrandMark } from "@/components/brand/brand-loader";
 import { SignOutButton } from "@/components/auth/sign-out-button";
+import { NotificationBell } from "@/components/chat/notification-bell";
 import { MobileNav } from "@/components/shell/mobile-nav";
 import { Sidebar } from "@/components/shell/sidebar";
+import { ConfirmProvider } from "@/components/ui/confirm-dialog";
+import { ToastHost } from "@/components/ui/toast";
 import { ThemeToggle } from "@/components/admin/theme-toggle";
 import { navFor } from "@/lib/auth/menu";
 import { menuSubject, requireSession } from "@/lib/auth/session";
+import { clearNotifications } from "@/lib/actions/chat";
+import { getNotifications } from "@/lib/queries/chat";
 import { getWaiting } from "@/lib/queries/waiting";
 import { roleLabel } from "@/components/role-note";
 import { cn } from "@/lib/utils";
@@ -32,28 +37,46 @@ import { cn } from "@/lib/utils";
  * without asking, and an admin should be reminded that what they are looking at
  * is not what the client sees.
  */
-export default async function AppLayout({ children }: { children: React.ReactNode }) {
+export default async function AppLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   const session = await requireSession();
   const groups = session.staff ? navFor(menuSubject(session)) : [];
 
   /*
-    What is stuck, counted on every page.
+    What is stuck, and what has happened. Two different questions.
 
-    In the header rather than on one screen, because the whole point is to reach
-    somebody who was not going to open that screen: a handover offered to a
-    developer who never opens that task, leave waiting on an admin who never
-    opens the leave page.
+    Both are in the header rather than on a screen of their own, because the
+    whole point is to reach somebody who was not going to open that screen: a
+    handover offered to a developer who never opens that task, a message in a
+    thread they were not looking at.
 
-    It is a live count of rows that are genuinely still waiting — not an unread
-    marker. There is nothing to clear, so it cannot be wrong in either direction:
-    it will never claim work is done, and never nag about work that is.
+    They are counted separately and they clear differently. `waiting` is a
+    live count of rows genuinely still stuck — there is nothing to mark read,
+    so it can never claim work is done nor nag about work that is.
+    Notifications are a record that something happened, true whether or not
+    anything is left to do about it, and they clear by being looked at.
+
+    Read together rather than one after the other: neither depends on the
+    other, and awaiting them in turn would make every page in the application
+    wait two round trips to draw its header.
   */
-  const waiting = await getWaiting(session);
+  const [waiting, notifications] = await Promise.all([
+    getWaiting(session),
+    getNotifications(),
+  ]);
 
   const identity = (
     <div className="ml-auto flex items-center gap-2">
       <span className="hidden items-center gap-2 text-sm text-text-muted sm:flex">
-        {session.name}
+        {/* Named for the browser suite, which has to know who it is signed in
+            as. It used to match a card by a person's name written into the
+            spec — so the test broke the day that person was not the test
+            account any more, and failed as though the handover control was
+            missing rather than as though the name was. */}
+        <span data-testid="signed-in-name">{session.name}</span>
         <span className="inline-flex items-center rounded-full bg-surface-2 px-2.5 py-1 text-xs font-medium text-text">
           {/*
             The master role's own label, not a word invented here.
@@ -81,7 +104,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             : "text-text-muted hover:bg-surface-2 hover:text-text",
         )}
       >
-        <Bell className="size-4" aria-hidden />
+        <Inbox className="size-4" aria-hidden />
         <span className="hidden sm:inline">Waiting</span>
         {waiting.total > 0 && (
           <span className="rounded-full bg-accent px-1.5 text-xs tabular-nums text-accent-fg">
@@ -89,6 +112,41 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </span>
         )}
       </Link>
+
+      {/* A bell for things that happened; the tray above for things that are
+          still waiting on you. Two counts, because one number that meant both
+          would mean neither. */}
+      <NotificationBell
+        notifications={notifications}
+        onOpen={clearNotifications}
+      />
+
+      {/*
+        A client has no sidebar, so these are their only way to their own
+        threads and their own papers. Staff reach both from the rail and do not
+        need them twice.
+
+        Chat was reachable by nobody on the client's side for a while: the route
+        asked for a staff row, which a client has none of. They could be added
+        to a thread and notified about every message in it with no way to open
+        it — the database letting them in and the route turning them away.
+      */}
+      {!session.staff && (
+        <>
+          <Link
+            href="/chat"
+            className="rounded-lg px-3 py-2 text-sm text-text-muted transition-colors hover:bg-surface-2 hover:text-text"
+          >
+            Chat
+          </Link>
+          <Link
+            href="/documents"
+            className="rounded-lg px-3 py-2 text-sm text-text-muted transition-colors hover:bg-surface-2 hover:text-text"
+          >
+            Documents
+          </Link>
+        </>
+      )}
 
       <Link
         href="/account"
@@ -103,53 +161,76 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   if (!session.staff) {
     return (
-      <div className="flex min-h-dvh flex-col">
-        <header className="border-b border-border bg-surface">
-          <div className="container-page flex h-16 items-center gap-4">
-            <Link href="/" aria-label="Your projects">
-              <BrandMark height={40} />
-            </Link>
-            {identity}
-          </div>
-        </header>
+      <ConfirmProvider>
+        <ConfirmProvider>
+          <ToastHost>
+            <div className="flex h-dvh flex-col overflow-hidden">
+              <header className="border-b border-border bg-surface">
+                <div className="container-page flex h-24 items-center gap-4">
+                  <Link href="/" aria-label="Your projects">
+                    <BrandMark height={72} />
+                  </Link>
+                  {identity}
+                </div>
+              </header>
 
-        <main className="container-page flex-1 py-8">{children}</main>
+              <main className="relative flex-1 overflow-y-auto">
+                <div className="container-page py-8">{children}</div>
+              </main>
 
-        <footer className="border-t border-border py-6">
-          <p className="container-page text-xs text-text-subtle">
-            Apka Saathi Private Limited
-          </p>
-        </footer>
-      </div>
+              <footer className="border-t border-border py-6">
+                <p className="container-page text-xs text-text-subtle">
+                  Apka Saathi Private Limited
+                </p>
+              </footer>
+            </div>
+          </ToastHost>
+        </ConfirmProvider>
+      </ConfirmProvider>
     );
   }
 
   return (
-    <div className="flex min-h-dvh">
-      <aside className="hidden w-60 shrink-0 border-r border-border bg-surface lg:block">
-        <div className="flex h-16 items-center border-b border-border px-5">
-          <Link href="/" aria-label="Projects">
-            <BrandMark height={36} />
-          </Link>
-        </div>
-        <Sidebar groups={groups} />
-      </aside>
+    <ConfirmProvider>
+      <ToastHost>
+        <div className="flex h-dvh overflow-hidden">
+          <aside className="hidden w-60 shrink-0 flex-col overflow-y-auto border-r border-border bg-surface lg:flex">
+            <div className="flex h-24 items-center border-b border-border px-5">
+              <Link href="/" aria-label="Projects">
+                <BrandMark height={72} />
+              </Link>
+            </div>
+            <Sidebar groups={groups} />
+          </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-16 shrink-0 items-center gap-3 border-b border-border bg-surface px-4 sm:px-6">
-          <div className="lg:hidden">
-            <MobileNav groups={groups} />
+          <div className="flex min-w-0 flex-1 flex-col">
+            <header className="flex h-24 shrink-0 items-center gap-3 border-b border-border bg-surface px-4 sm:px-6">
+              <div className="lg:hidden">
+                <MobileNav groups={groups} />
+              </div>
+
+              <Link href="/" className="lg:hidden" aria-label="Projects">
+                <BrandMark height={60} />
+              </Link>
+
+              {identity}
+            </header>
+
+            {/*
+          The only thing on the page that scrolls.
+
+          Padding is on an inner div rather than here, because a screen that
+          wants the full height — chat — sets `h-full` on its own root and
+          cannot do that inside a padded box.
+        */}
+            <main className="relative flex-1 overflow-y-auto">
+              <div className="h-full px-4 py-8 sm:px-6 lg:px-10">
+                {children}
+              </div>
+            </main>
           </div>
-
-          <Link href="/" className="lg:hidden" aria-label="Projects">
-            <BrandMark height={32} />
-          </Link>
-
-          {identity}
-        </header>
-
-        <main className="flex-1 px-4 py-8 sm:px-6 lg:px-10">{children}</main>
-      </div>
-    </div>
+        </div>
+      </ToastHost>
+    </ConfirmProvider>
   );
 }

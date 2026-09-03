@@ -33,8 +33,20 @@ function current(): "light" | "dark" {
   return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
 
+/**
+ * Which theme is showing, for anything that has to match it.
+ *
+ * Exported because a second thing needed it — the emoji picker, which draws its
+ * own panel and would otherwise flash white in a dark room. Sharing the
+ * subscription rather than copying it means the two cannot disagree about what
+ * "dark" is, and the `useSyncExternalStore` reasoning above holds for both.
+ */
+export function useTheme(): "light" | "dark" {
+  return useSyncExternalStore(subscribe, current, () => "light" as const);
+}
+
 export function ThemeToggle() {
-  const mode = useSyncExternalStore(subscribe, current, () => "light" as const);
+  const mode = useTheme();
   const next = mode === "dark" ? "light" : "dark";
 
   return (

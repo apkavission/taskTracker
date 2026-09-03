@@ -1,8 +1,10 @@
 "use client";
 
 import { useActionState } from "react";
+import { BrandSpinner } from "@/components/brand/brand-loader";
 import { cancelLeave } from "@/lib/actions/leave";
 import { idleState } from "@/lib/actions/state";
+import { useBusyWhile } from "@/components/forms/use-busy-while";
 
 /**
  * Take back a request nobody has answered yet.
@@ -13,6 +15,7 @@ import { idleState } from "@/lib/actions/state";
  */
 export function CancelLeave({ requestId }: { requestId: string }) {
   const [state, action, pending] = useActionState(cancelLeave, idleState);
+  useBusyWhile(pending, "Working");
 
   return (
     <form action={action} className="text-right">
@@ -22,7 +25,14 @@ export function CancelLeave({ requestId }: { requestId: string }) {
         disabled={pending}
         className="rounded-lg px-3 py-1.5 text-sm text-text-muted transition-colors hover:bg-surface-2 hover:text-danger disabled:opacity-50"
       >
-        {pending ? "Cancelling" : "Cancel"}
+        {pending ? (
+          <>
+            <BrandSpinner />
+            Cancelling
+          </>
+        ) : (
+          "Cancel"
+        )}
       </button>
       {state.status === "error" && state.message && (
         <p role="alert" className="mt-1 text-xs text-danger">

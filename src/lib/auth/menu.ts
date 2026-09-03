@@ -25,10 +25,13 @@ import { NAV, navItem, NAV_ITEMS, type MenuKey, type NavGroup, type NavItem } fr
 /** Everything. What an admin reaches before anybody grants them anything. */
 const ADMIN_MENU: MenuKey[] = [
   "day",
+  "chat",
   "projects",
   "requests",
   "leave",
   "calendar",
+  "documents",
+  "assign",
   "people",
   "reports",
 ];
@@ -40,7 +43,21 @@ const ADMIN_MENU: MenuKey[] = [
  * back, because they are about other people rather than about the work — and
  * they are exactly what gets handed to a manager one at a time.
  */
-const STAFF_MENU: MenuKey[] = ["day", "projects", "requests", "leave", "calendar"];
+/* Chat is in both menus, deliberately. It is the one screen whose whole point
+   is reaching somebody more senior than you — a menu that gave it only to
+   admins would be a chat nobody could start. */
+/* Documents is in both menus too. It is where somebody finds their own
+   salary slip and their own offer letter — the two documents that are most
+   theirs, and that they should never have to ask an admin for. */
+const STAFF_MENU: MenuKey[] = [
+  "day",
+  "chat",
+  "projects",
+  "requests",
+  "leave",
+  "calendar",
+  "documents",
+];
 
 export interface MenuSubject {
   /** From the master role's `is_owner`. Resolved once, in the session. */
@@ -93,7 +110,9 @@ export function navFor(person: MenuSubject): NavGroup[] {
 
   return NAV.map((group) => ({
     ...group,
-    items: group.items.filter((item) => menu.has(item.key)),
+    /* Capabilities are granted like screens and stored in the same two arrays,
+       but there is nothing to navigate to — so the rail draws screens only. */
+    items: group.items.filter((item) => !item.capability && menu.has(item.key)),
   })).filter((group) => group.items.length > 0);
 }
 

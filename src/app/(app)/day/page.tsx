@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AlertTriangle, CheckCircle2, MapPin } from "lucide-react";
+import { Breaks } from "@/components/day/breaks";
 import { Clock } from "@/components/day/clock";
 import { WorkLogForm } from "@/components/day/work-log-form";
 import { RemoveLog } from "@/components/day/remove-log";
@@ -121,6 +122,23 @@ export default async function DayPage({
                 hasLogs={day.logs.length > 0}
                 fenced={workplace?.fenced ?? false}
               />
+
+              {/*
+                Breaks, under the clock rather than on a tab of their own.
+
+                They are part of the same question — how much of today was
+                work — and a break somebody has to go and find is a break that
+                does not get recorded, which makes the hours wrong in the
+                direction nobody notices.
+              */}
+              <div className="mt-6 border-t border-border pt-6">
+                <Breaks
+                  breaks={day.breaks}
+                  breakMinutes={day.breakMinutes}
+                  started={started}
+                  finished={finished}
+                />
+              </div>
             </div>
 
             {/*
@@ -142,11 +160,29 @@ export default async function DayPage({
               </p>
             )}
 
-            <dl className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3">
+            <dl className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
               <div>
                 <dt className="text-xs text-text-subtle">On the clock</dt>
                 <dd className="mt-0.5 text-lg font-semibold tabular-nums">
                   {asHours(day.clockedMinutes)}
+                </dd>
+              </div>
+              {/*
+                Breaks and worked time sit beside the clocked span rather than
+                replacing it: the clock is what the door saw, worked is what
+                the payslip is built from, and somebody checking their pay
+                needs to see both and the difference between them.
+              */}
+              <div>
+                <dt className="text-xs text-text-subtle">On a break</dt>
+                <dd className="mt-0.5 text-lg font-semibold tabular-nums text-text-muted">
+                  {day.breakMinutes > 0 ? asHours(day.breakMinutes) : "—"}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-text-subtle">Worked</dt>
+                <dd className="mt-0.5 text-lg font-semibold tabular-nums">
+                  {asHours(day.workedMinutes)}
                 </dd>
               </div>
               <div>
@@ -213,7 +249,13 @@ export default async function DayPage({
                       )}
                     </div>
 
-                    <RemoveLog logId={log.id} />
+                    <RemoveLog
+                      logId={log.id}
+                      summary={log.summary}
+                      /* The confirmation says more when this is the only line,
+                         because removing it reopens the day. */
+                      isLast={day.logs.length === 1}
+                    />
                   </li>
                 ))}
               </ul>
@@ -304,7 +346,38 @@ export default async function DayPage({
                           <span className="text-text-subtle">No clock-in</span>
                         )}
                         <span>{asHours(entry.clockedMinutes)} on the clock</span>
+
+                        {/*
+                          Breaks are shown beside the clocked total, never
+                          subtracted from it. Both are facts and they answer
+                          different questions — how long they were here, and
+                          how much of that was a break. One number that quietly
+                          means the first minus the second is one nobody can
+                          check.
+                        */}
+                        {entry.breaks > 0 && (
+                          <span>
+                            {asHours(entry.breakMinutes)} on{" "}
+                            {entry.breaks === 1 ? "a break" : entry.breaks + " breaks"}
+                          </span>
+                        )}
+
                         <span>{asHours(entry.loggedMinutes)} written up</span>
+
+                        {/*
+                          What the write-up does not account for.
+
+                          Shown rather than reconciled. It is the difference
+                          between being here and saying what you did, and the
+                          honest thing is to name it and let a person explain
+                          it — not to adjust one number until it matches the
+                          other.
+                        */}
+                        {entry.unaccountedMinutes >= 30 && (
+                          <span className="text-warning">
+                            {asHours(entry.unaccountedMinutes)} not accounted for
+                          </span>
+                        )}
                       </p>
                     </div>
 
@@ -321,9 +394,19 @@ export default async function DayPage({
                             </span>
                             <div className="min-w-0 flex-1">
                               <p className="text-sm">{log.summary}</p>
-                              {log.project && (
+                              {/*
+                                Project, client and task on one line.
+
+                                "Three hours on Clinic website" is half an
+                                answer when there are two clinics, and the task
+                                is what turns a summary into something somebody
+                                can check against the board.
+                              */}
+                              {(log.project || log.task) && (
                                 <span className="text-xs text-text-subtle">
-                                  {log.project.name}
+                                  {[log.project, log.client, log.task]
+                                    .filter(Boolean)
+                                    .join(" · ")}
                                 </span>
                               )}
                             </div>

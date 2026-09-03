@@ -7,6 +7,7 @@ import { Field, FIELD } from "@/components/ui/field";
 import { addHoliday } from "@/lib/actions/leave";
 import { idleState } from "@/lib/actions/state";
 import { cn } from "@/lib/utils";
+import { useBusyWhile } from "@/components/forms/use-busy-while";
 
 /**
  * Putting a day on the company calendar.
@@ -19,6 +20,7 @@ import { cn } from "@/lib/utils";
  */
 export function HolidayForm() {
   const [state, action, pending] = useActionState(addHoliday, idleState);
+  useBusyWhile(pending, "Adding holiday");
   const form = useRef<HTMLFormElement>(null);
 
   useEffect(() => {

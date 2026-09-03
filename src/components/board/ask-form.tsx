@@ -7,6 +7,7 @@ import { Field, FIELD } from "@/components/ui/field";
 import { submitRequest } from "@/lib/actions/requests";
 import { idleState } from "@/lib/actions/state";
 import { cn } from "@/lib/utils";
+import { useBusyWhile } from "@/components/forms/use-busy-while";
 
 /**
  * A client asks for something.
@@ -21,6 +22,7 @@ import { cn } from "@/lib/utils";
  */
 export function AskForm({ projectId }: { projectId: string }) {
   const [state, action, pending] = useActionState(submitRequest, idleState);
+  useBusyWhile(pending, "Sending request");
   const [seen, setSeen] = useState(state);
   const form = useRef<HTMLFormElement>(null);
 

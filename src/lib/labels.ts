@@ -50,6 +50,9 @@ export const TASK_STATUS_LABEL: Record<TaskStatus, string> = {
   in_progress: "In progress",
   in_review: "In review",
   blocked: "Blocked",
+  /* Short on purpose: it is a column heading on a board that already has
+     five, and "Needs changes" wraps on a phone. */
+  needs_changes: "Changes",
   done: "Done",
   cancelled: "Cancelled",
 };
@@ -89,11 +92,19 @@ export const APPROVAL_STATUS_LABEL: Record<ApprovalStatus, string> = {
  * `cancelled` is absent on purpose: a cancelled task is not a column somebody
  * works through, and giving it one invites it to fill up.
  */
+/*
+  The columns, left to right, in the order work actually moves.
+
+  "Changes" sits between review and done because that is where it happens:
+  something is reviewed, and either it is finished or it comes back. Putting it
+  after Done would read as a stage after finishing.
+*/
 export const BOARD_COLUMNS: TaskStatus[] = [
   "todo",
   "in_progress",
   "in_review",
   "blocked",
+  "needs_changes",
   "done",
 ];
 
@@ -118,6 +129,10 @@ export const TASK_TONE: Record<TaskStatus, BadgeTone> = {
   in_progress: "info",
   in_review: "accent",
   blocked: "danger",
+  /* Amber, not red. Work that came back is not a problem with the project —
+     it is the review doing its job, and colouring it like a blocker makes a
+     healthy board look like it is on fire. */
+  needs_changes: "warning",
   done: "success",
   cancelled: "neutral",
 };
