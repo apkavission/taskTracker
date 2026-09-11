@@ -74,7 +74,7 @@ export default async function DocumentsPage({ searchParams }: Props) {
   );
 
   const isClient = session.kind === "client";
-  const capacity = isClient ? "the client" : "Apka Vission";
+  const capacity = isClient ? "the client" : "Rahvian";
   const party = isClient ? "client" : "company";
 
   return (
@@ -220,7 +220,7 @@ function Signatures({
       <ul className="mt-1.5 space-y-1 text-sm">
         {(["company", "client"] as const).map((side) => {
           const signature = document.signatures.find((s) => s.party === side);
-          const label = side === "company" ? "Apka Vission" : "The client";
+          const label = side === "company" ? "Rahvian" : "The client";
 
           return (
             <li key={side} className="flex flex-wrap gap-x-2 text-text-muted">

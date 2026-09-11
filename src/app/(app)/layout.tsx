@@ -180,7 +180,7 @@ export default async function AppLayout({
 
               <footer className="border-t border-border py-6">
                 <p className="container-page text-xs text-text-subtle">
-                  Apka Saathi Private Limited
+                  Rahvian Technologies Private Limited
                 </p>
               </footer>
             </div>
