@@ -59,7 +59,7 @@ export function TimeLog({
   const total = entries.reduce((sum, entry) => sum + entry.minutes, 0);
 
   return (
-    <section className="mt-6 rounded-2xl border border-border bg-surface p-5">
+    <section className="mt-6 panel p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="flex items-center gap-2 text-sm font-semibold">
           <Clock3 className="size-4" aria-hidden />

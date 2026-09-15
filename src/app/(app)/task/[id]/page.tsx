@@ -85,7 +85,7 @@ export default async function TaskPage({ params }: Props) {
           {!isClient && !task.is_client_visible && <Badge>Internal</Badge>}
         </div>
 
-        <h1 className="mt-3 text-2xl font-semibold">{task.title}</h1>
+        <h1 className="head-rule mt-3 text-2xl font-semibold">{task.title}</h1>
       </header>
 
       {task.status === "blocked" && task.blocked_reason && (
@@ -101,7 +101,7 @@ export default async function TaskPage({ params }: Props) {
         </p>
       )}
 
-      <dl className="mt-8 grid grid-cols-2 gap-4 rounded-2xl border border-border bg-surface p-5 text-sm sm:grid-cols-4">
+      <dl className="mt-8 grid grid-cols-2 gap-4 panel p-5 text-sm sm:grid-cols-4">
         {/*
           Everybody on it, and who gave it to them.
 
@@ -150,7 +150,7 @@ export default async function TaskPage({ params }: Props) {
         discovered by pressing a button that fails.
       */}
       {isAdmin && board?.canWork && (
-        <div className="mt-4 rounded-2xl border border-border bg-surface p-5">
+        <div className="mt-4 panel p-5">
           <AssignForm
             taskId={task.id}
             team={board.team.map((p) => ({ id: p.id, full_name: p.full_name }))}
@@ -170,13 +170,13 @@ export default async function TaskPage({ params }: Props) {
       )}
 
       {!isClient && mine && !openTransfer && (
-        <div className="mt-4 rounded-2xl border border-border bg-surface p-5">
+        <div className="mt-4 panel p-5">
           <TransferForm taskId={task.id} colleagues={colleagues} />
         </div>
       )}
 
       {openTransfer && !offeredToMe && (
-        <p className="mt-4 rounded-2xl border border-border bg-surface-2 px-5 py-4 text-sm">
+        <p className="mt-4 panel-2 px-5 py-4 text-sm">
           <span className="font-medium">Waiting on {openTransfer.toName}. </span>
           {openTransfer.fromName} has offered this to them. It stays with{" "}
           {openTransfer.fromName} until they answer.
@@ -313,7 +313,7 @@ export default async function TaskPage({ params }: Props) {
           </ul>
         )}
 
-        <div className="mt-6 rounded-2xl border border-border bg-surface p-5">
+        <div className="mt-6 panel p-5">
           <CommentForm taskId={task.id} canWriteInternal={!isClient} />
         </div>
       </section>

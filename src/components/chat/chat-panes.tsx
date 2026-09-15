@@ -36,7 +36,7 @@ export function ChatPanes({
   const open = useSelectedLayoutSegment();
 
   return (
-    <div className="flex h-full min-h-0 overflow-hidden rounded-2xl border border-border bg-surface">
+    <div className="flex h-full min-h-0 overflow-hidden panel">
       <aside
         className={cn(
           "min-h-0 shrink-0 flex-col overflow-y-auto border-border",

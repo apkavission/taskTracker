@@ -9,6 +9,7 @@ import { PAGE_SIZE, requestedPage, resolve, type Query } from "@/lib/pagination"
 import { requireMenu } from "@/lib/auth/session";
 import { getPeople } from "@/lib/queries/people";
 import { cn } from "@/lib/utils";
+import { PageHead } from "@/components/ui/page-head";
 
 export const metadata: Metadata = { title: "People" };
 
@@ -65,12 +66,13 @@ export default async function PeoplePage({
 
   return (
     <div className="mx-auto w-full max-w-5xl">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">People</h1>
-        <OwnerTag role="admin" />
-      </div>
+      <PageHead
+        section="Managing"
+        title="People"
+        actions={<OwnerTag role="admin" />}
+      />
 
-      <RoleNote role={session.kind} className="mt-4">
+      <RoleNote role={session.kind} className="mt-7">
         Names, roles and work addresses are set where employees are created — in
         the company website admin. What is set here is what this application
         knows about: which screens somebody reaches, and how much leave they have
@@ -86,7 +88,7 @@ export default async function PeoplePage({
             <li
               key={person.id}
               className={cn(
-                "rounded-2xl border border-border bg-surface p-6",
+                "panel p-6",
                 !person.isActive && "opacity-60",
               )}
             >
@@ -131,7 +133,7 @@ export default async function PeoplePage({
           ))}
 
           {people.length === 0 && (
-            <li className="rounded-2xl border border-dashed border-border bg-surface-2/40 p-8 text-sm leading-relaxed text-text-muted">
+            <li className="panel border-dashed bg-surface-2/40 p-8 text-sm leading-relaxed text-text-muted">
               Nobody is set up in the tracker yet. Employees are created in the
               company website admin; they appear here once they exist.
             </li>
@@ -155,7 +157,7 @@ export default async function PeoplePage({
           </p>
 
           {counted.length === 0 ? (
-            <p className="mt-6 rounded-2xl border border-dashed border-border bg-surface-2/40 p-6 text-sm text-text-muted">
+            <p className="mt-6 panel border-dashed bg-surface-2/40 p-6 text-sm text-text-muted">
               No leave types are set up to count against an allowance. They are
               added in the company website admin, under Users → Leave types.
             </p>
@@ -164,7 +166,7 @@ export default async function PeoplePage({
               {active.map((person) => (
                 <div
                   key={person.id}
-                  className="rounded-2xl border border-border bg-surface p-6"
+                  className="panel p-6"
                 >
                   <h3 className="font-medium">{person.name}</h3>
 

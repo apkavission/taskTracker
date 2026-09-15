@@ -91,7 +91,11 @@ test("reports can look back a day, a month or a year", async ({ page }) => {
 test("has a fourth leave tab, for what is waiting on them", async ({ page }) => {
   await page.goto("/leave");
 
-  await expect(page.getByRole("link", { name: /Waiting on you/ })).toBeVisible();
+  /* The tab strip, not the rail: the rail has a screen of the same name, and
+     an unscoped match finds both and fails on the ambiguity. */
+  await expect(
+    page.getByLabel("Sections of this page").getByRole("link", { name: /Waiting on you/ }),
+  ).toBeVisible();
 });
 
 test("declining leave demands a reason before the button does anything", async ({ page }) => {

@@ -60,7 +60,7 @@ export function ProjectFiles({
   if (files.length === 0 && !canAttach) return null;
 
   return (
-    <section className="mt-8 rounded-2xl border border-border bg-surface p-5">
+    <section className="mt-8 panel p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="flex items-center gap-2 text-sm font-semibold">
           <Paperclip className="size-4" aria-hidden />

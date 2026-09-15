@@ -67,7 +67,7 @@ export function MessageBubble({
           as the first is exactly the confusion the separate admin door
           exists to prevent.
         */}
-        <p className="rounded-2xl border border-dashed border-border px-4 py-2 text-sm italic text-text-subtle">
+        <p className="panel border-dashed px-4 py-2 text-sm italic text-text-subtle">
           {message.removed_by_name
             ? `Removed by ${message.removed_by_name}`
             : "This message was deleted"}

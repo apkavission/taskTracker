@@ -18,6 +18,7 @@ import {
   type HistoryRange,
 } from "@/lib/queries/day";
 import { formatDate } from "@/lib/utils";
+import { PageHead } from "@/components/ui/page-head";
 
 export const metadata: Metadata = { title: "My day" };
 
@@ -76,9 +77,9 @@ export default async function DayPage({
 
   return (
     <div className="mx-auto w-full max-w-3xl">
-      <h1 className="text-2xl font-semibold">My day</h1>
+      <PageHead section="Today" title="My day" />
 
-      <RoleNote role={session.kind} className="mt-4">
+      <RoleNote role={session.kind} className="mt-7">
         Start when you begin, write up what you did as you go, and finish at the
         end. The write-up is what answers &ldquo;what did those hours go on&rdquo;
         later, so it is asked for now — the only moment it costs nothing.
@@ -95,7 +96,7 @@ export default async function DayPage({
       <div className="mt-8">
         {/* ---------------------------------------------------------------- */}
         {tab.key === "clock" && (
-          <section className="rounded-2xl border border-border bg-surface p-6">
+          <section className="panel p-6">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
                 <h2 className="text-base font-semibold">
@@ -224,7 +225,7 @@ export default async function DayPage({
 
         {/* ---------------------------------------------------------------- */}
         {tab.key === "today" && (
-          <section className="rounded-2xl border border-border bg-surface p-6">
+          <section className="panel p-6">
             <h2 className="text-base font-semibold">What you did today</h2>
 
             {day.logs.length === 0 ? (
@@ -288,19 +289,19 @@ export default async function DayPage({
             </div>
 
             <dl className="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-3">
-              <div className="rounded-2xl border border-border bg-surface p-4">
+              <div className="panel p-4">
                 <dt className="text-xs text-text-subtle">On the clock</dt>
                 <dd className="mt-0.5 text-xl font-semibold tabular-nums">
                   {asHours(history.clockedMinutes)}
                 </dd>
               </div>
-              <div className="rounded-2xl border border-border bg-surface p-4">
+              <div className="panel p-4">
                 <dt className="text-xs text-text-subtle">Written up</dt>
                 <dd className="mt-0.5 text-xl font-semibold tabular-nums">
                   {asHours(history.loggedMinutes)}
                 </dd>
               </div>
-              <div className="rounded-2xl border border-border bg-surface p-4">
+              <div className="panel p-4">
                 <dt className="text-xs text-text-subtle">Days</dt>
                 <dd className="mt-0.5 text-xl font-semibold tabular-nums">
                   {history.entries.length}
@@ -329,7 +330,7 @@ export default async function DayPage({
                 {history.entries.map((entry) => (
                   <li
                     key={entry.on_date}
-                    className="rounded-2xl border border-border bg-surface p-5"
+                    className="panel p-5"
                   >
                     <div className="flex flex-wrap items-baseline justify-between gap-3">
                       <h3 className="text-sm font-semibold">{formatDate(entry.on_date)}</h3>

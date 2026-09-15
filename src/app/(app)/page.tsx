@@ -44,7 +44,7 @@ export default async function ProjectsPage() {
       </RoleNote>
 
       {projects.length === 0 ? (
-        <div className="mt-10 rounded-2xl border border-dashed border-border bg-surface-2/40 p-8">
+        <div className="mt-10 panel border-dashed bg-surface-2/40 p-8">
           <h2 className="text-lg font-semibold">Nothing here yet</h2>
           <p className="measure mt-3 text-sm leading-relaxed text-text-muted">
             {session.kind === "client"
@@ -60,7 +60,7 @@ export default async function ProjectsPage() {
             <li key={project.id}>
               <Link
                 href={`/p/${project.slug}`}
-                className="group block rounded-2xl border border-border bg-surface p-6 transition-colors hover:border-border-strong"
+                className="group block panel panel-link p-6"
               >
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div className="min-w-0">

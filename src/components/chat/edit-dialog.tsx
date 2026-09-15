@@ -69,7 +69,7 @@ export function EditDialog({
         role="dialog"
         aria-modal="true"
         aria-label="Edit your message"
-        className="relative w-full max-w-md rounded-2xl border border-border bg-surface p-5 shadow-lg [animation:emoji-in_160ms_cubic-bezier(0.16,1,0.3,1)_both]"
+        className="relative w-full max-w-md panel p-5 shadow-lg [animation:emoji-in_160ms_cubic-bezier(0.16,1,0.3,1)_both]"
       >
         <h2 className="text-base font-semibold">Edit your message</h2>
         <p className="mt-1 text-xs text-text-subtle">

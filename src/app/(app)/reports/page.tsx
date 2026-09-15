@@ -12,6 +12,7 @@ import { getPendingLeave } from "@/lib/queries/leave";
 import { getReport } from "@/lib/queries/reports";
 import { asDays } from "@/lib/leave";
 import { formatDate } from "@/lib/utils";
+import { PageHead } from "@/components/ui/page-head";
 
 export const metadata: Metadata = { title: "Reports" };
 
@@ -81,12 +82,13 @@ export default async function ReportsPage({
 
   return (
     <div className="mx-auto w-full max-w-5xl">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">Reports</h1>
-        <OwnerTag role="admin" />
-      </div>
+      <PageHead
+        section="Managing"
+        title="Reports"
+        actions={<OwnerTag role="admin" />}
+      />
 
-      <RoleNote role={session.kind} className="mt-4">
+      <RoleNote role={session.kind} className="mt-7">
         Everything here is counted from the rows underneath — hours on the clock,
         hours written up, days off. Nothing is a stored total, so nothing here can
         drift away from what actually happened.
@@ -118,21 +120,21 @@ export default async function ReportsPage({
       {tab.key === "attendance" && report && (
         <section className="mt-6">
           <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-            <div className="rounded-2xl border border-border bg-surface p-4">
-              <dt className="text-xs text-text-subtle">On the clock</dt>
-              <dd className="mt-0.5 text-xl font-semibold tabular-nums">
+            <div className="stat">
+              <dt className="micro">On the clock</dt>
+              <dd className="stat-figure mt-1.5">
                 {asHours(report.clockedMinutes)}
               </dd>
             </div>
-            <div className="rounded-2xl border border-border bg-surface p-4">
-              <dt className="text-xs text-text-subtle">Written up</dt>
-              <dd className="mt-0.5 text-xl font-semibold tabular-nums">
+            <div className="stat">
+              <dt className="micro">Written up</dt>
+              <dd className="stat-figure mt-1.5">
                 {asHours(report.loggedMinutes)}
               </dd>
             </div>
-            <div className="rounded-2xl border border-border bg-surface p-4">
-              <dt className="text-xs text-text-subtle">People</dt>
-              <dd className="mt-0.5 text-xl font-semibold tabular-nums">
+            <div className="stat">
+              <dt className="micro">People</dt>
+              <dd className="stat-figure mt-1.5">
                 {report.people.filter((person) => person.days > 0).length}
               </dd>
             </div>
@@ -218,11 +220,11 @@ export default async function ReportsPage({
       {tab.key === "work" && report && (
         <section className="mt-6">
           {report.lines.length === 0 ? (
-            <p className="rounded-2xl border border-dashed border-border bg-surface-2/40 p-8 text-sm text-text-muted">
+            <p className="panel border-dashed bg-surface-2/40 p-8 text-sm text-text-muted">
               Nothing was written up in this stretch.
             </p>
           ) : (
-            <ul className="divide-y divide-border rounded-2xl border border-border bg-surface">
+            <ul className="divide-y divide-border panel">
               {report.lines.map((line) => (
                 <li key={line.id} className="flex flex-wrap items-start gap-3 p-4">
                   <span className="w-24 shrink-0 text-xs tabular-nums text-text-subtle">
@@ -252,12 +254,12 @@ export default async function ReportsPage({
           <h2 className="text-base font-semibold">Waiting for an answer</h2>
 
           {pending.length === 0 ? (
-            <p className="mt-3 rounded-2xl border border-dashed border-border bg-surface-2/40 p-8 text-sm text-text-muted">
+            <p className="mt-3 panel border-dashed bg-surface-2/40 p-8 text-sm text-text-muted">
               Nothing waiting. Answering one is done on the Leave screen, where
               the balances are.
             </p>
           ) : (
-            <ul className="mt-4 divide-y divide-border rounded-2xl border border-border bg-surface">
+            <ul className="mt-4 divide-y divide-border panel">
               {pending.map((request) => (
                 <li key={request.id} className="flex flex-wrap items-start gap-3 p-4">
                   <span className="min-w-0 flex-1">

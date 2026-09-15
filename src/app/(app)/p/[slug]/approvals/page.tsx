@@ -7,6 +7,7 @@ import { APPROVAL_STATUS_LABEL, APPROVAL_TONE } from "@/lib/labels";
 import { requireSession } from "@/lib/auth/session";
 import { getApprovals, getBoard } from "@/lib/queries/work";
 import { formatDate } from "@/lib/utils";
+import { PageHead } from "@/components/ui/page-head";
 
 export const metadata: Metadata = { title: "Approvals" };
 
@@ -48,9 +49,9 @@ export default async function ApprovalsPage({ params }: Props) {
 
   return (
     <div className="mx-auto w-full max-w-3xl">
-      <h1 className="text-2xl font-semibold">Approvals</h1>
+      <PageHead section="Project" title="Approvals" />
 
-      <RoleNote role={session.kind} className="mt-4">
+      <RoleNote role={session.kind} className="mt-7">
         {isClient
           ? "Things we need a yes or a change from you on. Your answer is recorded with your name and the date, so both of us can look it up later."
           : "What is waiting on the client. Only they can answer one — you can see where each stands and who answered."}
@@ -63,7 +64,7 @@ export default async function ApprovalsPage({ params }: Props) {
         </h2>
 
         {pending.length === 0 ? (
-          <p className="mt-4 rounded-2xl border border-dashed border-border bg-surface-2/40 p-6 text-sm leading-relaxed text-text-muted">
+          <p className="mt-4 panel border-dashed bg-surface-2/40 p-6 text-sm leading-relaxed text-text-muted">
             Nothing at the moment.
           </p>
         ) : (

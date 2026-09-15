@@ -5,6 +5,7 @@ import { RoleNote } from "@/components/role-note";
 import { requireSession } from "@/lib/auth/session";
 import { getWaiting, type WaitingItem } from "@/lib/queries/waiting";
 import { cn } from "@/lib/utils";
+import { PageHead } from "@/components/ui/page-head";
 
 export const metadata: Metadata = { title: "Waiting on you" };
 
@@ -40,9 +41,9 @@ export default async function WaitingPage() {
 
   return (
     <div className="mx-auto w-full max-w-3xl">
-      <h1 className="text-2xl font-semibold">Waiting on you</h1>
+      <PageHead section="Today" title="Waiting on you" />
 
-      <RoleNote role={session.kind} className="mt-4">
+      <RoleNote role={session.kind} className="mt-7">
         {session.kind === "client"
           ? "Anything that is stuck until you answer it. Nothing here is a reminder we have sent you — it is simply what is still open."
           : "Everything that is stopped until somebody acts. Counted live, so it is never out of date and there is nothing to mark as read."}
@@ -69,7 +70,7 @@ export default async function WaitingPage() {
                 </span>
               </h2>
 
-              <ul className="mt-3 divide-y divide-border rounded-2xl border border-border bg-surface">
+              <ul className="mt-3 divide-y divide-border panel">
                 {[...group.items]
                   .sort((a, b) => b.days - a.days)
                   .map((item) => (

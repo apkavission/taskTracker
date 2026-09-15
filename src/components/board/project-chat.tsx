@@ -52,7 +52,7 @@ export function ProjectChat({
   }, [state]);
 
   return (
-    <section className="mt-8 rounded-2xl border border-border bg-surface p-5">
+    <section className="mt-8 panel p-5">
       <h2 className="flex items-center gap-2 text-sm font-semibold">
         <MessageSquare className="size-4" aria-hidden />
         About this project

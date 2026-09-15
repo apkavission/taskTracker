@@ -162,30 +162,28 @@ export default async function AppLayout({
   if (!session.staff) {
     return (
       <ConfirmProvider>
-        <ConfirmProvider>
-          <ToastHost>
-            <div className="flex h-dvh flex-col overflow-hidden">
-              <header className="border-b border-border bg-surface">
-                <div className="container-page flex h-24 items-center gap-4">
-                  <Link href="/" aria-label="Your projects">
-                    <BrandMark height={72} />
-                  </Link>
-                  {identity}
-                </div>
-              </header>
+        <ToastHost>
+          <div className="flex h-dvh flex-col overflow-hidden">
+            <header className="chrome-bar">
+              <div className="container-page flex h-24 items-center gap-4">
+                <Link href="/" aria-label="Your projects">
+                  <BrandMark height={72} />
+                </Link>
+                {identity}
+              </div>
+            </header>
 
-              <main className="relative flex-1 overflow-y-auto">
-                <div className="container-page py-8">{children}</div>
-              </main>
+            <main className="chrome-field relative flex-1 overflow-y-auto">
+              <div className="page-enter container-page py-8">{children}</div>
+            </main>
 
-              <footer className="border-t border-border py-6">
-                <p className="container-page text-xs text-text-subtle">
-                  Rahvian Technologies Private Limited
-                </p>
-              </footer>
-            </div>
-          </ToastHost>
-        </ConfirmProvider>
+            <footer className="border-t border-border py-6">
+              <p className="container-page text-xs text-text-subtle">
+                Rahvian Technologies Private Limited
+              </p>
+            </footer>
+          </div>
+        </ToastHost>
       </ConfirmProvider>
     );
   }
@@ -194,7 +192,14 @@ export default async function AppLayout({
     <ConfirmProvider>
       <ToastHost>
         <div className="flex h-dvh overflow-hidden">
-          <aside className="hidden w-60 shrink-0 flex-col overflow-y-auto border-r border-border bg-surface lg:flex">
+          {/*
+        `chrome-rail` is the wash and the lit edge; `scroll-hint` is the
+        shadow that appears on whichever end has more menu beyond it. The
+        rail carries enough groups that on a 720px laptop the last one sits
+        below the fold, and a rail with no scrollbar and no shadow looks
+        exactly like a rail with nothing else in it.
+      */}
+      <aside className="chrome-rail scroll-hint scroll-thin hidden w-60 shrink-0 flex-col overflow-y-auto lg:flex">
             <div className="flex h-24 items-center border-b border-border px-5">
               <Link href="/" aria-label="Projects">
                 <BrandMark height={72} />
@@ -204,7 +209,7 @@ export default async function AppLayout({
           </aside>
 
           <div className="flex min-w-0 flex-1 flex-col">
-            <header className="flex h-24 shrink-0 items-center gap-3 border-b border-border bg-surface px-4 sm:px-6">
+            <header className="chrome-bar flex h-24 shrink-0 items-center gap-3 px-4 sm:px-6">
               <div className="lg:hidden">
                 <MobileNav groups={groups} />
               </div>
@@ -223,8 +228,8 @@ export default async function AppLayout({
           wants the full height — chat — sets `h-full` on its own root and
           cannot do that inside a padded box.
         */}
-            <main className="relative flex-1 overflow-y-auto">
-              <div className="h-full px-4 py-8 sm:px-6 lg:px-10">
+            <main className="chrome-field relative flex-1 overflow-y-auto">
+              <div className="page-enter h-full px-4 py-8 sm:px-6 lg:px-10">
                 {children}
               </div>
             </main>

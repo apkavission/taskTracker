@@ -53,9 +53,18 @@ test("shows the three tabs, and not the admin's fourth", async ({ page }) => {
   await expect(page.getByRole("link", { name: "What is left" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Ask for time off" })).toBeVisible();
 
-  // Deciding other people's leave is an admin's job, and the tab is absent
-  // rather than present-and-refusing.
-  await expect(page.getByRole("link", { name: /Waiting on you/ })).toHaveCount(0);
+  /*
+    Deciding other people's leave is an admin's job, and the tab is absent
+    rather than present-and-refusing.
+
+    Scoped to the tab strip, because the rail carries a screen of the same name
+    and every employee has it. Unscoped, this counted the rail's link and read
+    an employee's own "Waiting on you" screen as the admin's leave tab — so it
+    failed whatever the page did, which is a test that can only ever be wrong.
+  */
+  await expect(
+    page.getByLabel("Sections of this page").getByRole("link", { name: /Waiting on you/ }),
+  ).toHaveCount(0);
 });
 
 test("counts a fortnight as ten working days", async ({ page }) => {

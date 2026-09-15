@@ -12,6 +12,7 @@ import { requireSession } from "@/lib/auth/session";
 import { getDelivery } from "@/lib/queries/requests";
 import { getBoard, getRequests } from "@/lib/queries/work";
 import { formatDate } from "@/lib/utils";
+import { PageHead } from "@/components/ui/page-head";
 
 export const metadata: Metadata = { title: "Requests" };
 
@@ -92,16 +93,16 @@ export default async function RequestsPage({ params, searchParams }: Props) {
 
   return (
     <div className="mx-auto w-full max-w-3xl">
-      <h1 className="text-2xl font-semibold">Requests</h1>
+      <PageHead section="Project" title="Requests" />
 
-      <RoleNote role={session.kind} className="mt-4">
+      <RoleNote role={session.kind} className="mt-7">
         {isClient
           ? "Ask for a change here and somebody will read it. It does not go straight onto the board — if it affects what was agreed we will say so before anything is built, which is how a fixed price stays a fixed price."
           : "What the client has asked for. Turning one into a task puts it on the board; answering without building it tells them where it stands. A no needs a reason — the database refuses one without."}
       </RoleNote>
 
       {/* ---------------------------------------------------------------- */}
-      <section className="mt-6 rounded-2xl border border-border bg-surface p-5">
+      <section className="mt-6 panel p-5">
         <h2 className="text-sm font-semibold">
           {delivery.delivered ? "Delivered — changes are open" : "Still being built"}
         </h2>
@@ -139,7 +140,7 @@ export default async function RequestsPage({ params, searchParams }: Props) {
       </section>
 
       {isClient && (
-        <section className="mt-8 rounded-2xl border border-border bg-surface p-6">
+        <section className="mt-8 panel p-6">
           <h2 className="text-base font-semibold">Ask for something</h2>
           <AskForm projectId={board.project.id} />
         </section>
@@ -152,13 +153,13 @@ export default async function RequestsPage({ params, searchParams }: Props) {
         </h2>
 
         {open.length === 0 ? (
-          <p className="mt-4 rounded-2xl border border-dashed border-border bg-surface-2/40 p-6 text-sm leading-relaxed text-text-muted">
+          <p className="mt-4 panel border-dashed bg-surface-2/40 p-6 text-sm leading-relaxed text-text-muted">
             {isClient ? "Nothing outstanding." : "Nothing waiting. That is the state this page should usually be in."}
           </p>
         ) : (
           <ul className="mt-4 space-y-4">
             {open.map((request) => (
-              <li key={request.id} className="rounded-2xl border border-border bg-surface p-5">
+              <li key={request.id} className="panel p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <h3 className="font-medium">{request.title}</h3>
                   <div className="flex flex-wrap items-center gap-2">

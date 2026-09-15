@@ -77,9 +77,38 @@ setup("sign in as the client", async ({ page }) => {
   down anywhere for a test to read. Cookies are scoped to `localhost` without a
   port, so the same session is valid on 3000, 3100 and 3200.
 */
-setup("carry the admin session across", async () => {
+setup("carry the admin session across", async ({ page }) => {
   const source = "../services/e2e/.auth/owner.json";
   const { copyFileSync, mkdirSync } = await import("node:fs");
   mkdirSync("e2e/.auth", { recursive: true });
   copyFileSync(source, "e2e/.auth/admin.json");
+
+  /*
+    Spend the borrowed session once, and save what comes back.
+
+    The cookie lasts a year; the access token inside it lasts an hour. The file
+    being copied was minted whenever the company website's suite last ran, so
+    by the afternoon it is always expired — and then the first request each
+    worker makes refreshes it. Supabase rotates the refresh token on every
+    refresh, so of three workers starting from the same expired token, one gets
+    a new session and the other two are holding a token that has just been
+    revoked. They are bounced to `/login`.
+
+    That is what a whole afternoon of "at 1440px, Chat scrolls sideways" was:
+    not a layout at all, a signed-out page measured as though it were the
+    screen. Ten failures a run, on a different five screens each time, and
+    every one of them passing alone — which is the signature of contention and
+    was read for a while as the signature of flaky CSS.
+
+    One refresh here, in one browser, before any project starts. Every worker
+    then opens with an access token good for the length of the run and never
+    refreshes at all.
+  */
+  await page.context().addCookies(
+    JSON.parse(await import("node:fs").then((fs) => fs.readFileSync("e2e/.auth/admin.json", "utf8")))
+      .cookies,
+  );
+  await page.goto("/");
+  await expect(page).not.toHaveURL(/\/login/, { timeout: 30_000 });
+  await page.context().storageState({ path: "e2e/.auth/admin.json" });
 });

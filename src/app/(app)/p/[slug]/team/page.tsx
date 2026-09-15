@@ -41,11 +41,11 @@ export default async function ProjectTeamPage({ params }: Props) {
   return (
     <div className="mx-auto w-full max-w-2xl">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">Team</h1>
+        <h1 className="head-rule text-2xl font-semibold">Team</h1>
         <OwnerTag role="admin" />
       </div>
 
-      <RoleNote role="admin" className="mt-4">
+      <RoleNote role="admin" className="mt-7">
         Only the people on this list can move its work. Everybody on staff can
         look at the project; being on it is what makes it theirs to change.
       </RoleNote>
@@ -59,13 +59,13 @@ export default async function ProjectTeamPage({ params }: Props) {
         </h2>
 
         {board.team.length === 0 ? (
-          <p className="mt-4 rounded-2xl border border-dashed border-border bg-surface-2/40 p-6 text-sm leading-relaxed text-text-muted">
+          <p className="mt-4 panel border-dashed bg-surface-2/40 p-6 text-sm leading-relaxed text-text-muted">
             Nobody yet. Until somebody is added, only an admin can move this
             project&rsquo;s work — which is correct, and is probably not what you
             want for long.
           </p>
         ) : (
-          <ul className="mt-4 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface">
+          <ul className="mt-4 divide-y divide-border overflow-hidden panel">
             {board.team.map((person) => (
               <li
                 key={person.id}
@@ -89,7 +89,7 @@ export default async function ProjectTeamPage({ params }: Props) {
         )}
       </section>
 
-      <section className="mt-10 rounded-2xl border border-border bg-surface p-6">
+      <section className="mt-10 panel p-6">
         <h2 className="text-base font-semibold">Add somebody</h2>
 
         {available.length === 0 ? (

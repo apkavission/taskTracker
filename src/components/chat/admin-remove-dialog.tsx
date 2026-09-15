@@ -66,7 +66,7 @@ export function AdminRemoveDialog({
         role="dialog"
         aria-modal="true"
         aria-label="Remove this message"
-        className="relative w-full max-w-md rounded-2xl border border-border bg-surface p-5 shadow-lg [animation:emoji-in_160ms_cubic-bezier(0.16,1,0.3,1)_both]"
+        className="relative w-full max-w-md panel p-5 shadow-lg [animation:emoji-in_160ms_cubic-bezier(0.16,1,0.3,1)_both]"
       >
         <div className="flex items-start gap-3">
           <ShieldAlert className="mt-0.5 size-5 shrink-0 text-danger" aria-hidden />

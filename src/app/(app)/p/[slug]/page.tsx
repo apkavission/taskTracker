@@ -137,9 +137,9 @@ export default async function BoardPage({ params }: Props) {
           )}
         </div>
 
-        <h1 className="mt-3 text-2xl font-semibold">{project.name}</h1>
+        <h1 className="head-rule mt-3 text-2xl font-semibold">{project.name}</h1>
         {session.kind !== "client" && project.client && (
-          <p className="mt-1 text-sm text-text-muted">
+          <p className="mt-7 text-sm text-text-muted">
             {project.client.company_name ?? project.client.name}
           </p>
         )}

@@ -81,7 +81,7 @@ export function RemoveLog({
           setAsking(false);
         }}
         className={cn(
-          "m-auto w-[min(26rem,calc(100vw-2rem))] rounded-2xl border border-border bg-surface p-0 text-text",
+          "m-auto w-[min(26rem,calc(100vw-2rem))] panel p-0 text-text",
           "backdrop:bg-overlay",
         )}
       >

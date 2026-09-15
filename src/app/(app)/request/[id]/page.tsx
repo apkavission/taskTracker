@@ -65,8 +65,8 @@ export default async function RequestPage({ params }: Props) {
           )}
         </div>
 
-        <h1 className="mt-3 text-2xl font-semibold">{request.title}</h1>
-        <p className="mt-1 text-xs text-text-subtle">
+        <h1 className="head-rule mt-3 text-2xl font-semibold">{request.title}</h1>
+        <p className="mt-7 text-xs text-text-subtle">
           Raised {formatDate(request.created_at)}
         </p>
       </header>
@@ -152,7 +152,7 @@ export default async function RequestPage({ params }: Props) {
           </ul>
         )}
 
-        <div className="mt-6 rounded-2xl border border-border bg-surface p-5">
+        <div className="mt-6 panel p-5">
           <MessageForm
             requestId={request.id}
             canBeInternal={isStaff}

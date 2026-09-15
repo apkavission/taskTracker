@@ -80,8 +80,8 @@ export default async function DocumentsPage({ searchParams }: Props) {
   return (
     <div className="mx-auto w-full max-w-3xl">
       <header>
-        <h1 className="text-2xl font-semibold">Documents</h1>
-        <p className="mt-1 text-sm text-text-muted">
+        <h1 className="head-rule text-2xl font-semibold">Documents</h1>
+        <p className="mt-7 text-sm text-text-muted">
           {isClient
             ? "Invoices and agreements for your company."
             : "Your offer letter, your salary slips, and anything you have been sent."}

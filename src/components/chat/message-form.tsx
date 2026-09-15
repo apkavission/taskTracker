@@ -228,7 +228,7 @@ export function MessageForm({
           }}
           placeholder="Write a message, or paste a screenshot"
           className={cn(
-            "block max-h-[140px] min-h-10 w-full resize-none rounded-2xl border border-border bg-surface px-4 py-2.5 text-sm leading-6",
+            "block max-h-[140px] min-h-10 w-full resize-none panel px-4 py-2.5 text-sm leading-6",
             "placeholder:text-text-subtle focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20",
             "transition-shadow duration-200",
           )}

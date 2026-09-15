@@ -75,7 +75,12 @@ test.describe("the bell", () => {
       wrong in one direction or the other every time.
     */
     await expect(page.getByTestId("notifications-button")).toBeVisible();
-    await expect(page.getByRole("link", { name: /waiting on you/i })).toBeVisible();
+    /* The header's tray, which is the control this test is about. The rail's
+       screen of the same name matches the text too, and finding both is an
+       ambiguity rather than an assertion. */
+    await expect(
+      page.getByRole("banner").getByRole("link", { name: /waiting on you/i }),
+    ).toBeVisible();
   });
 
   test("says nothing is new when nothing is", async ({ page }) => {

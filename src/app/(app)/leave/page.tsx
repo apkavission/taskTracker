@@ -12,6 +12,7 @@ import { getDecidedLeave, getMyLeave, getPendingLeave } from "@/lib/queries/leav
 import { PAGE_SIZE, requestedPage, resolve, type Query } from "@/lib/pagination";
 import { cn, formatDate } from "@/lib/utils";
 import type { LeaveRequestView } from "@/lib/queries/leave";
+import { PageHead } from "@/components/ui/page-head";
 
 export const metadata: Metadata = { title: "Leave" };
 
@@ -65,9 +66,9 @@ export default async function LeavePage({
 
   return (
     <div className="mx-auto w-full max-w-4xl">
-      <h1 className="text-2xl font-semibold">Leave</h1>
+      <PageHead section="Time off" title="Leave" />
 
-      <RoleNote role={session.kind} className="mt-4">
+      <RoleNote role={session.kind} className="mt-7">
         {isAdmin
           ? "Your own leave is here like anybody's, and so is everything waiting for an answer. You cannot decide your own — another admin does that."
           : "Ask here, and the answer appears here. Weekends and company holidays are never counted against your days."}
@@ -83,7 +84,7 @@ export default async function LeavePage({
         {tab.key === "balance" && <BalanceTab mine={mine} />}
 
         {tab.key === "ask" && (
-          <section className="rounded-2xl border border-border bg-surface p-6">
+          <section className="panel p-6">
             <h2 className="text-base font-semibold">Ask for time off</h2>
             <p className="measure mt-1 text-sm text-text-muted">
               The days are counted as you pick the dates, so you can see what it
@@ -154,7 +155,7 @@ function TakenTab({
           leaves you with no way to show you made it.
         </p>
       ) : (
-        <ul className="mt-4 divide-y divide-border rounded-2xl border border-border bg-surface">
+        <ul className="mt-4 divide-y divide-border panel">
           {paged.rows.map((request) => (
             <li key={request.id} className="p-4">
               <RequestLine request={request} />
@@ -216,7 +217,7 @@ function BalanceTab({
             {mine.balances.map((balance) => (
               <div
                 key={balance.kind}
-                className="rounded-2xl border border-border bg-surface p-5"
+                className="panel p-5"
               >
                 <dt className="text-sm text-text-muted">{balance.label}</dt>
                 <dd className="mt-1 flex items-baseline gap-2">
@@ -295,7 +296,7 @@ function WaitingTab({
         <section>
           <h2 className="text-base font-semibold">Recently answered</h2>
 
-          <ul className="mt-4 divide-y divide-border rounded-2xl border border-border bg-surface">
+          <ul className="mt-4 divide-y divide-border panel">
             {decided.map((request) => (
               <li key={request.id} className="p-4">
                 <RequestLine request={request} showPerson />

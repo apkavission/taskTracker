@@ -8,6 +8,7 @@ import { requireMenu } from "@/lib/auth/session";
 import { getCelebrations } from "@/lib/queries/celebrations";
 import { currentYear, getApprovedLeaveIn, getHolidays } from "@/lib/queries/leave";
 import { cn, formatDate } from "@/lib/utils";
+import { PageHead } from "@/components/ui/page-head";
 
 export const metadata: Metadata = { title: "Calendar" };
 
@@ -57,9 +58,9 @@ export default async function CalendarPage() {
 
   return (
     <div className="mx-auto w-full max-w-4xl">
-      <h1 className="text-2xl font-semibold">Calendar</h1>
+      <PageHead section="Time off" title="Calendar" />
 
-      <RoleNote role={session.kind} className="mt-4">
+      <RoleNote role={session.kind} className="mt-7">
         {isAdmin
           ? "Days the office is shut go in here, and everybody sees them. They are also the days leave is not counted against."
           : "Days the office is shut, and who is away. Holidays here are never counted against your leave — unless they are marked optional."}
@@ -88,7 +89,7 @@ export default async function CalendarPage() {
             {isAdmin && " Next year's can go in below as soon as they are decided."}
           </p>
         ) : (
-          <ul className="mt-4 divide-y divide-border rounded-2xl border border-border bg-surface">
+          <ul className="mt-4 divide-y divide-border panel">
             {upcoming.map((day) => (
               <li key={day.id} className="flex flex-wrap items-start gap-3 p-4">
                 <span className="w-32 shrink-0 text-sm tabular-nums text-text-muted">
@@ -123,7 +124,7 @@ export default async function CalendarPage() {
             Nobody is booked off from here on.
           </p>
         ) : (
-          <ul className="mt-4 divide-y divide-border rounded-2xl border border-border bg-surface">
+          <ul className="mt-4 divide-y divide-border panel">
             {awayAhead.map(([date, people]) => (
               <li key={date} className="flex flex-wrap items-start gap-3 p-4">
                 <span className="w-32 shrink-0 text-sm tabular-nums text-text-muted">

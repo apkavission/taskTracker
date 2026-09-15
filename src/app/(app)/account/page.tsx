@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { PasswordForm } from "@/components/account/password-form";
 import { RoleNote } from "@/components/role-note";
 import { requireSession } from "@/lib/auth/session";
+import { PageHead } from "@/components/ui/page-head";
 
 export const metadata: Metadata = { title: "Your account" };
 
@@ -17,13 +18,13 @@ export default async function AccountPage() {
 
   return (
     <div className="mx-auto w-full max-w-lg">
-      <h1 className="text-2xl font-semibold">Your account</h1>
+      <PageHead section="Yours" title="Your account" />
 
-      <RoleNote role={session.kind} className="mt-4">
+      <RoleNote role={session.kind} className="mt-7">
         This is your own account. Nothing here changes anybody else&rsquo;s.
       </RoleNote>
 
-      <dl className="mt-8 space-y-3 rounded-2xl border border-border bg-surface p-6 text-sm">
+      <dl className="mt-8 space-y-3 panel p-6 text-sm">
         <div className="flex items-baseline justify-between gap-4">
           <dt className="text-text-muted">Name</dt>
           <dd className="font-medium">{session.name}</dd>
@@ -34,7 +35,7 @@ export default async function AccountPage() {
         </div>
       </dl>
 
-      <section className="mt-8 rounded-2xl border border-border bg-surface p-6">
+      <section className="mt-8 panel p-6">
         <h2 className="text-base font-semibold">Change your password</h2>
         <p className="measure mt-2 text-sm leading-relaxed text-text-muted">
           If you were sent one by email, it was temporary and this is where to
